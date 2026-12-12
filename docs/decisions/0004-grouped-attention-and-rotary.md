@@ -1,0 +1,7 @@
+# 0004. Configure KV sharing and rotary positions independently
+
+Set the query and KV head counts independently, with equal-sized groups of consecutive query heads. Keep one fused QKV projection and reduce only the K and V widths when sharing heads. Fold the query heads within a group into rows of the same matrix multiply so the reference path can consume K and V directly at their projected head count. Reshape scores to the query-head layout for causal masking, softmax, and dropout. Compare this tensor path with PyTorch SDPA using explicit K/V repeats in the reference tests.
+
+Learned positions add a table to token embeddings before the blocks. RoPE rotates adjacent pairs in projected Q and K using base 10,000, with a single phase table shared across blocks in a forward pass. It does not allocate a learned position table. Position zero is the start of each active window. The same configuration can select RoPE with any supported KV layout.
+
+Learned positions and MHA remain the defaults. Missing model options in an M3 checkpoint resolve to those defaults when loading or checking a resume configuration. The default attention projection retains the M3 parameter layout. The attention option changes parameter counts and projected K/V tensors. Peak activation storage and speed depend on tensor shapes and library kernels, and generation currently recomputes the window without a KV cache. Measure the training effects in M8 and compare quality under controlled budgets in M10.
