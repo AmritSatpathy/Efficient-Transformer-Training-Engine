@@ -3,14 +3,14 @@
 Use Python 3.12 and uv from the repository root. The lock installs CPU PyTorch on WSL/Linux.
 
 ```bash
-uv sync --locked
-uv run --locked pytest -q
+uv sync --locked --group analysis
+uv run --locked --group analysis pytest -q
 uv run --locked efficient-transformer-training-engine prepare-data \
   --train-documents 32 --validation-documents 8 --test-documents 8 \
   --vocab-size 512 --split-seed 42
 ```
 
-The command prints the immutable TinyStories revision, actual vocabulary size, document and token counts, checksums and cache directory. The vocabulary caps BPE size and may be smaller than requested on small subsets. On a cache miss, the pipeline streams the official validation split to exclude duplicate identities and reads enough of official train to satisfy the requested cap. To change the source revision, pass a full Hugging Face commit SHA with `--revision`. Choose a `--cache-dir` outside version-controlled paths for other caches.
+The command prints the immutable TinyStories revision, actual vocabulary size, document and token counts, checksums and cache directory. The vocabulary caps BPE size and may be smaller than requested on small subsets. On a cache miss, the pipeline streams the official validation split to exclude duplicate identities and reads enough of official train to satisfy the requested cap. To change the source revision, pass a full Hugging Face commit SHA with `--revision`. Choose a `--cache-dir` outside version-controlled paths for other caches. Once the prepared cache and uv dependencies are present, rerun the same preparation with `uv run --locked --offline` and `HF_HUB_OFFLINE=1` to reuse them offline.
 
 Run the following in `uv run --locked python` to score a training batch with the baseline decoder. Set the decoder vocabulary size from the manifest and use the same context length for packing and the model.
 
@@ -106,15 +106,115 @@ Set `activation_checkpointing = true` in the existing `[training]` table to reco
 
 For CUDA mixed precision use `device = "cuda"` and `precision = "fp16"` or `"bf16"`. BF16 requires native support on the selected device. Set `allow_precision_fallback = true` to allow an unsupported precision request to use FP32 on the selected available device. The CLI and `run.json` report the effective precision and fallback reason. Validation uses FP32. Resume preserves the effective precision, scaler state, and training configuration. [Precision decision](docs/decisions/0007-mixed-precision-and-activation-checkpointing.md)
 
-The project lock selects CPU PyTorch on WSL/Linux. To prepare a separate CUDA environment on a machine that exposes a compatible GPU, set `pytorch_cuda_index` to the wheel index for the CUDA build of PyTorch 2.15.0 supported by your driver. The following commands keep the CUDA wheel in an ignored environment and leave the project lock intact. [PyTorch wheel selector](https://pytorch.org/get-started/locally/), [uv project environment](https://docs.astral.sh/uv/concepts/projects/config/#project-environment-path)
+The project lock selects CPU PyTorch on WSL/Linux. To prepare a separate CUDA environment on a machine that exposes a compatible GPU, set `pytorch_cuda_index` to the wheel index for the CUDA build of PyTorch 2.15.0 supported by your driver. The tested RTX 3050 Ti setup uses `https://download.pytorch.org/whl/cu132`. The following commands keep the CUDA wheel in an ignored environment and leave the project lock intact. [PyTorch CUDA 13.2 wheels](https://download.pytorch.org/whl/cu132/torch/), [uv project environment](https://docs.astral.sh/uv/concepts/projects/config/#project-environment-path)
 
 ```bash
 export UV_PROJECT_ENVIRONMENT=artifacts/cuda-venv
-uv sync --locked
+uv sync --locked --group analysis
 uv pip install --no-config --python artifacts/cuda-venv/bin/python --reinstall-package torch \
   --index-url "$pytorch_cuda_index" 'torch==2.15.0'
 uv run --no-sync python -c 'import torch; print(torch.version.cuda, torch.cuda.is_available())'
 uv run --no-sync pytest -q -rs tests/test_training.py -k cuda_amp
 ```
 
+On WSL, a successful `nvidia-smi` listing can coexist with a CUDA initialization crash. If a loader trace shows `/lib/x86_64-linux-gnu/libnvidia-ptxjitcompiler.so.1` loading alongside the WSL driver, use the PTX compiler from the active Windows driver directory. Set `wsl_cuda_driver_dir` to the `/usr/lib/wsl/drivers/...` directory containing the `libcuda.so.1.1` loaded by WSL and its matching `libnvidia-ptxjitcompiler.so.1`. Apply the setting in the shell running the CUDA jobs. [NVIDIA CUDA on WSL](https://docs.nvidia.com/cuda/wsl-user-guide/)
+
+```bash
+export LD_LIBRARY_PATH="/usr/lib/wsl/lib:$wsl_cuda_driver_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+uv run --no-sync python -c 'import torch; assert torch.cuda.is_available(); print(torch.ones(1, device="cuda").cpu())'
+```
+
 Use `uv run --no-sync` for the CUDA training command in this environment so uv preserves the selected wheel.
+
+## Profile attention and training
+
+The default `attention_backend = "reference"` uses the grouped tensor implementation. To profile PyTorch SDPA, copy the same TOML and add `attention_backend = "sdpa"` under `[model]`. Keep the rest of the settings fixed for comparison. With `tiny_cache` set to the prepared cache and the copy saved as `runs/sdpa.toml`, run these bounded probes sequentially.
+
+```bash
+mkdir -p runs
+OMP_NUM_THREADS=1 uv run --locked efficient-transformer-training-engine profile \
+  --data "$tiny_cache" --config configs/smoke.toml --warmup-steps 2 --steps 3 \
+  > runs/profile-reference.json
+OMP_NUM_THREADS=1 uv run --locked efficient-transformer-training-engine profile \
+  --data "$tiny_cache" --config runs/sdpa.toml --warmup-steps 2 --steps 3 \
+  --trace runs/profile-sdpa.trace.json > runs/profile-sdpa.json
+```
+
+Each result includes timings, scored targets, optimizer state bytes, estimated matmul FLOPs, and attention operator evidence. View the optional trace in a Chrome trace viewer. CUDA profiles require a CUDA build and an available device, with `device = "cuda"` in `[training]`. Run them with `uv run --no-sync` in the CUDA environment above. CPU results report CUDA memory fields as null. A configuration that exhausts allocator memory produces an `oom` result with the stage and message. [Measurement scope](DESIGN.md#bounded-training-profiling)
+
+## Run a budgeted study
+
+With `tiny_cache` set to the prepared cache, run the smoke matrix for 128 training targets per candidate. The five candidates share development validation with a context of 16. The smoke uses one seed and checks the execution paths. [Smoke matrix](configs/study-smoke.toml)
+
+```bash
+OMP_NUM_THREADS=1 uv run --locked efficient-transformer-training-engine study \
+  --data "$tiny_cache" --config configs/study-smoke.toml --run-dir runs/study-smoke
+```
+
+Copy the TOML to change the candidate matrix or protocol. Each `[[candidates]]` entry has a unique name and optional `model` and `training` overrides. Set the common model seeds and validation context in `[study]`. Keep the device and validation batch size common to all candidates. The base training configuration supplies the schedule horizon through `schedule_steps` or `max_steps`.
+
+| `protocol` in `[budget]` | Required fields | Optional field |
+| --- | --- | --- |
+| `"tokens"` | `train_tokens` | |
+| `"parameters"` | `train_tokens`, `target_parameters` | `parameter_tolerance`, a fraction defaulting to `0.05` |
+| `"wall_time"` | `train_seconds` | |
+| `"peak_memory"` | `train_tokens`, `peak_allocated_cuda_bytes` | |
+
+Use a separate run directory for each protocol. The wall-time budget measures active training updates. The peak-memory protocol requires the CUDA environment above and `device = "cuda"` in `[training]`. Set `cuda_headroom_bytes` in `[study]` to reserve some live free device memory during feasibility screening. Start with bounded probe and training budgets when checking a new device. [Measurement and selection rules](DESIGN.md#budgeted-candidate-studies)
+
+Read `summary.json` for outcomes, search costs, selection, and Pareto frontiers. `plan.json` records the immutable study inputs and environment. The `trials/` tree contains probe reports and per-attempt results, training metrics, and checkpoints where available. Repeat the command with the same configuration, cache, environment, and directory to reuse finished trials and retry interrupted ones from their original seed.
+
+## Analyze and finalize a study
+
+The [research report](REPORT.md) and its [evidence bundle](docs/evidence/m10/README.md) can be read directly from a checkout. The commands below generate reports from complete local study directories.
+
+Run the controlled [CPU matrix](configs/m10-cpu.toml) with the same prepared TinyStories cache and one CPU thread. The parameter and time profiles replace only the budget table. Use separate run directories for each protocol.
+
+```bash
+OMP_NUM_THREADS=1 uv run --locked efficient-transformer-training-engine study \
+  --data "$tiny_cache" --config configs/m10-cpu.toml --run-dir runs/controlled-tokens
+OMP_NUM_THREADS=1 uv run --locked efficient-transformer-training-engine study \
+  --data "$tiny_cache" --config configs/m10-cpu.toml --budget configs/m10-parameters.toml \
+  --run-dir runs/controlled-parameters
+OMP_NUM_THREADS=1 uv run --locked efficient-transformer-training-engine study \
+  --data "$tiny_cache" --config configs/m10-cpu.toml --budget configs/m10-wall-time.toml \
+  --run-dir runs/controlled-wall-time
+```
+
+Set `final_evaluation = true` before training to declare a final study. Once the matrix and validation selection are frozen, finalize the selected checkpoints and export the report. The figure command uses the optional uv analysis group and requires a new output directory. A report can also be generated before finalization from development metrics alone.
+
+```bash
+OMP_NUM_THREADS=1 uv run --locked efficient-transformer-training-engine finalize \
+  --data "$tiny_cache" --study runs/controlled-tokens
+uv run --locked --group analysis efficient-transformer-training-engine report \
+  --study runs/controlled-tokens --output runs/report-tokens --reference conventional
+```
+
+The report contains `trials.csv`, paired `ablations.csv`, `report.json`, and figures backed by the available measurements. When held-out scoring finishes, `heldout/summary.json` includes the per-seed cross-entropy, perplexity, and scored-target count. Repeating `finalize` reuses committed scores. [Experiment protocols](EXPERIMENTS.md)
+
+## Run the bounded CUDA study
+
+Use the CUDA environment from the precision section. Check that PyTorch can see a device, then run the hardware-gated tests. The analysis group supplies Matplotlib for the test that generates memory figures.
+
+```bash
+UV_PROJECT_ENVIRONMENT=artifacts/cuda-venv uv run --no-sync python -c \
+  'import torch; assert torch.cuda.is_available(), "CUDA device unavailable"; print(torch.cuda.get_device_name())'
+UV_PROJECT_ENVIRONMENT=artifacts/cuda-venv uv run --no-sync pytest -q -rs \
+  tests/test_analysis.py tests/test_experiments.py tests/test_profiling.py tests/test_training.py -k cuda
+```
+
+Run the [bounded CUDA matrix](configs/m10-local-cuda.toml) with the same prepared TinyStories cache used for the CPU studies. Choose a fresh study directory when moving from an unavailable-device run to working hardware. Study plans retain the original device and terminal outcomes.
+
+```bash
+UV_PROJECT_ENVIRONMENT=artifacts/cuda-venv uv run --no-sync efficient-transformer-training-engine study \
+  --data "$tiny_cache" --config configs/m10-local-cuda.toml --run-dir runs/controlled-peak-cuda
+```
+
+If the study selects a feasible winner, finalize its checkpoints and generate the report in the CPU environment. Review the memory figures and per-trial precision and allocation fields alongside the previously recorded CPU studies.
+
+```bash
+UV_PROJECT_ENVIRONMENT=.venv OMP_NUM_THREADS=1 uv run --locked efficient-transformer-training-engine finalize \
+  --data "$tiny_cache" --study runs/controlled-peak-cuda
+UV_PROJECT_ENVIRONMENT=.venv uv run --locked --group analysis efficient-transformer-training-engine report \
+  --study runs/controlled-peak-cuda --output runs/report-peak-cuda --reference conventional
+```

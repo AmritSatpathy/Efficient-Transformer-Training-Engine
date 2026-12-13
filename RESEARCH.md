@@ -12,7 +12,7 @@ RoPE rotates each adjacent coordinate pair of Q and K by position-dependent angl
 
 The reference decoder supports the three head-sharing layouts and either learned positions or RoPE. Its grouped matrix products use compact projected K and V while retaining one score matrix per query head. The correctness tests use PyTorch SDPA with repeated K/V as an independent reference for forward and backward comparisons. The smaller projected K/V size is also relevant to a future inference cache, whose memory depends on the cache implementation and length. [Attention design and test scope](docs/decisions/0004-grouped-attention-and-rotary.md)
 
-FlashAttention computes exact softmax attention in tiles with online softmax statistics, reducing transfers between GPU high-bandwidth memory and on-chip SRAM. Its benchmark results depend on workload and device. The project will compare explicit attention with PyTorch SDPA and collect trace evidence of the actual backend for each tested configuration. [Dao et al., FlashAttention, §§3–4](https://arxiv.org/abs/2205.14135)
+FlashAttention computes exact softmax attention in tiles with online softmax statistics, reducing transfers between GPU high-bandwidth memory and on-chip SRAM. Its benchmark results depend on workload and device. Project probes compare explicit attention with PyTorch SDPA and record the operators for a representative training batch. CPU and CUDA dispatch have separate labels. [Dao et al., FlashAttention, §§3–4](https://arxiv.org/abs/2205.14135), [PyTorch SDPA](https://docs.pytorch.org/docs/2.15/generated/torch.nn.functional.scaled_dot_product_attention.html)
 
 ## Normalization and feedforward layers
 
@@ -50,4 +50,8 @@ All eleven requested papers, all four requested PyTorch documentation topics, an
 1. How do shared KV heads affect validation cross-entropy and measured training memory at fixed query width and training tokens?
 2. At a comparable parameter budget, how much do RoPE, RMSNorm, and SwiGLU contribute individually and together?
 3. At fixed peak allocated memory, does the throughput gained with SDPA and mixed precision offset the recomputation cost of activation checkpointing?
-4. What validation trade-offs emerge when a fixed wall-clock budget includes the cost of configuration search?
+4. What validation trade-offs emerge under a fixed active training budget, and how does that comparison change when feasibility and search costs are included?
+
+The planner ranks candidates on development validation under independently specified resource constraints. Its Pareto frontiers summarize quality versus estimated dense matmul FLOPs, active wall time, or peak allocated CUDA memory. Compare configuration search costs separately with the cost of the selected trial. [Budgeted candidate studies](DESIGN.md#budgeted-candidate-studies)
+
+The controlled evidence comes from two-seed CPU and CUDA studies on a small TinyStories subset, with development-only optimizer confirmation on three new seeds. The fixed-memory study measured FP32, FP16, and BF16 on a single RTX 3050 Ti Laptop GPU. Paired ablations characterize variation on this workload. The CPU and CUDA studies use different models, validation contexts, and training budgets. [Research report and limitations](REPORT.md), [Portable evidence](docs/evidence/m10/README.md)

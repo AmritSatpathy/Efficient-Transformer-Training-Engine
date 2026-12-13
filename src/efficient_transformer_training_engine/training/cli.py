@@ -5,7 +5,7 @@ import json
 import tomllib
 from pathlib import Path
 
-from ..data import load_prepared_data
+from ..data import PreparedData, load_prepared_data
 from ..model import DecoderConfig
 from .checkpoint import load_decoder
 from .config import TrainingConfig
@@ -13,16 +13,21 @@ from .engine import train
 from .generation import GenerationConfig, generate_tokens
 
 
+def load_training_settings(
+    data: PreparedData, config_path: Path
+) -> tuple[DecoderConfig, TrainingConfig]:
+    with config_path.open("rb") as file:
+        settings = tomllib.load(file)
+    if settings.keys() != {"model", "training"}:
+        raise ValueError("config must contain [model] and [training] tables")
+    model_settings = {"vocab_size": data.manifest["vocab_size"], **settings["model"]}
+    return DecoderConfig(**model_settings), TrainingConfig(**settings["training"])
+
+
 def train_command(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     try:
         data = load_prepared_data(Path(args.data))
-        with Path(args.config).open("rb") as file:
-            settings = tomllib.load(file)
-        if settings.keys() != {"model", "training"}:
-            raise ValueError("config must contain [model] and [training] tables")
-        model_settings = {"vocab_size": data.manifest["vocab_size"], **settings["model"]}
-        model = DecoderConfig(**model_settings)
-        config = TrainingConfig(**settings["training"])
+        model, config = load_training_settings(data, Path(args.config))
         result = train(
             data, model, config, Path(args.run_dir),
             resume=args.resume, pause_after_step=args.pause_after_step,

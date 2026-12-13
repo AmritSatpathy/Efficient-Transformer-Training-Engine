@@ -1,0 +1,2 @@
+name, driver_version, memory.total [MiB], memory.free [MiB], temperature.gpu, power.limit [W]
+NVIDIA GeForce RTX 3050 Ti Laptop GPU, 610.88, 4096 MiB, 3962 MiB, 52, [N/A]

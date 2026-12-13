@@ -3,7 +3,8 @@
 import json
 import math
 import platform
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict, dataclass
 from itertools import batched
 from pathlib import Path
@@ -31,7 +32,15 @@ from .config import Precision, TrainingConfig, learning_rate_at
 from .optimizers import build_optimizer
 from .precision import PrecisionPolicy, resolve_precision, scaled_optimizer_step
 
-StopReason = Literal["max_steps", "max_tokens", "early_stopping", "paused"]
+StopReason = Literal[
+    "max_steps", "max_tokens", "max_train_seconds", "max_peak_memory", "early_stopping", "paused"
+]
+type UpdatePhase = Literal["forward", "backward", "optimizer"]
+type PhaseContext = Callable[[UpdatePhase], AbstractContextManager[None]]
+
+
+def _unmeasured(_phase: UpdatePhase) -> AbstractContextManager[None]:
+    return nullcontext()
 
 
 @dataclass(slots=True)
@@ -46,6 +55,8 @@ class TrainingState:
     unimproved_validations: int = 0
     stop_reason: StopReason | None = None
     skipped_updates: int = 0
+    input_positions: int = 0
+    longest_update_seconds: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +84,7 @@ class _Update:
     grad_norm: float | None
     skipped: bool = False
     loss_scale: float | None = None
+    input_positions: int = 0
 
 
 @torch.inference_mode()
@@ -126,10 +138,13 @@ def _epoch_batches(
     dataset: PackedDataset, config: TrainingConfig, state: TrainingState
 ) -> DataLoader[Sample]:
     seed = (config.data_seed + state.epoch) % 2**64
-    order = torch.randperm(len(dataset), generator=torch.Generator().manual_seed(seed))
     offset = state.next_batch * config.micro_batch_size
+    order = (
+        torch.randperm(len(dataset), generator=torch.Generator().manual_seed(seed))[offset:].tolist()
+        if config.shuffle_training else range(offset, len(dataset))
+    )
     return make_loader(
-        Subset(dataset, order[offset:].tolist()), batch_size=config.micro_batch_size, seed=seed
+        Subset(dataset, order), batch_size=config.micro_batch_size, seed=seed
     )
 
 
@@ -145,7 +160,7 @@ class _Trainer:
         self.precision = precision
         self.train_data = data.dataset("train", model_config.context_length)
         self.validation = make_loader(
-            data.dataset("validation", model_config.context_length),
+            data.dataset("validation", config.validation_context_length or model_config.context_length),
             batch_size=config.eval_batch_size,
             seed=config.data_seed,
         )
@@ -209,14 +224,29 @@ class _Trainer:
         restore_rng(payload["rng"], self.device)
         return int(payload["log_offset"])
 
+    def peak_memory_exceeded(self) -> bool:
+        cap = self.config.max_peak_allocated_bytes
+        return cap is not None and torch.cuda.max_memory_allocated(self.device) > cap
+
     def budget_stop(self) -> StopReason | None:
+        if self.peak_memory_exceeded():
+            return "max_peak_memory"
         if self.config.max_tokens is not None and self.state.train_tokens >= self.config.max_tokens:
             return "max_tokens"
         if self.config.max_steps is not None and self.state.step >= self.config.max_steps:
             return "max_steps"
+        cap = self.config.max_train_seconds
+        if cap is not None and (
+            self.state.train_seconds >= cap
+            or self.state.train_seconds + self.state.longest_update_seconds > cap
+        ):
+            return "max_train_seconds"
         return None
 
-    def update(self, batches: tuple[Sample, ...], learning_rate: float) -> _Update:
+    def update(
+        self, batches: tuple[Sample, ...], learning_rate: float, *,
+        measure_phase: PhaseContext = _unmeasured,
+    ) -> _Update:
         remaining = None if self.config.max_tokens is None else (
             self.config.max_tokens - self.state.train_tokens
         )
@@ -228,28 +258,34 @@ class _Trainer:
             group["lr"] = learning_rate
 
         total_loss = torch.zeros((), device=self.device, dtype=torch.float64)
+        positions = 0
         for inputs, targets in selected:
-            with self.precision.autocast(self.device):
+            positions += inputs.numel()
+            with measure_phase("forward"), self.precision.autocast(self.device):
                 logits = self.model(inputs.to(self.device))
                 loss = next_token_loss(logits, targets.to(self.device), reduction="sum")
-            self.scaler.scale(loss / count).backward()
-            total_loss += loss.detach()
-        mean_loss = total_loss.item() / count
-        finite_loss = math.isfinite(mean_loss)
-        if self.scaler.is_enabled():
-            grad_norm, skipped, scale = scaled_optimizer_step(
-                self.optimizer, self.model.parameters(), self.scaler,
-                max_grad_norm=self.config.max_grad_norm, finite_loss=finite_loss,
-            )
-            update = _Update(count, mean_loss if finite_loss else None, grad_norm, skipped, scale)
-        else:
-            if not finite_loss:
-                raise FloatingPointError("non-finite training loss")
-            norm = torch.nn.utils.clip_grad_norm_(
-                self.model.parameters(), self.config.max_grad_norm, error_if_nonfinite=True
-            )
-            self.optimizer.step()
-            update = _Update(count, mean_loss, norm.item())
+            with measure_phase("backward"):
+                self.scaler.scale(loss / count).backward()
+                total_loss += loss.detach()
+        with measure_phase("optimizer"):
+            mean_loss = total_loss.item() / count
+            finite_loss = math.isfinite(mean_loss)
+            if self.scaler.is_enabled():
+                grad_norm, skipped, scale = scaled_optimizer_step(
+                    self.optimizer, self.model.parameters(), self.scaler,
+                    max_grad_norm=self.config.max_grad_norm, finite_loss=finite_loss,
+                )
+                update = _Update(
+                    count, mean_loss if finite_loss else None, grad_norm, skipped, scale, positions
+                )
+            else:
+                if not finite_loss:
+                    raise FloatingPointError("non-finite training loss")
+                norm = torch.nn.utils.clip_grad_norm_(
+                    self.model.parameters(), self.config.max_grad_norm, error_if_nonfinite=True
+                )
+                self.optimizer.step()
+                update = _Update(count, mean_loss, norm.item(), input_positions=positions)
         if self.device.type == "cuda":
             torch.cuda.synchronize(self.device)
         return update
@@ -257,6 +293,8 @@ class _Trainer:
     def validate(self) -> tuple[Evaluation, bool]:
         with PrecisionPolicy("fp32").autocast(self.device):
             result = evaluate(self.model, self.validation)
+        if self.peak_memory_exceeded():
+            return result, False
         best = self.state.best_val_loss
         improved = best is None or result.cross_entropy < best - self.config.early_stopping_min_delta
         if improved:
@@ -271,6 +309,10 @@ class _Trainer:
         config, state = self.config, self.state
         if state.stop_reason is not None:
             return state.stop_reason
+        if self.peak_memory_exceeded():
+            state.stop_reason = "max_peak_memory"
+            self.save(log.tell())
+            return state.stop_reason
         self.model.train()
         while True:
             loader = _epoch_batches(self.train_data, config, state)
@@ -283,8 +325,10 @@ class _Trainer:
                 epoch = state.epoch
                 state.step = step
                 state.train_tokens += update.tokens
+                state.input_positions += update.input_positions
                 state.skipped_updates += int(update.skipped)
                 state.train_seconds += elapsed
+                state.longest_update_seconds = max(state.longest_update_seconds, elapsed)
                 state.next_batch += len(batches)
                 if state.next_batch == self.batches_per_epoch:
                     state.epoch += 1
@@ -292,10 +336,14 @@ class _Trainer:
 
                 state.stop_reason = self.budget_stop()
                 validation, improved = None, False
-                if step % config.validate_every == 0 or state.stop_reason is not None:
+                if state.stop_reason != "max_peak_memory" and (
+                    step % config.validate_every == 0 or state.stop_reason is not None
+                ):
                     validation, improved = self.validate()
                     patience = config.early_stopping_patience
-                    if patience is not None and state.unimproved_validations >= patience:
+                    if self.peak_memory_exceeded():
+                        state.stop_reason = "max_peak_memory"
+                    elif patience is not None and state.unimproved_validations >= patience:
                         state.stop_reason = state.stop_reason or "early_stopping"
 
                 record = {
@@ -305,6 +353,7 @@ class _Trainer:
                     "train_loss": update.loss,
                     "valid_tokens": update.tokens,
                     "train_tokens": state.train_tokens,
+                    "train_input_positions": state.input_positions,
                     "gradient_norm_before_clip": update.grad_norm,
                     "optimizer_step_skipped": update.skipped,
                     "skipped_updates": state.skipped_updates,
@@ -344,9 +393,16 @@ def train(
     """Run or resume training from the run directory's latest committed update."""
     if model_config.vocab_size != data.manifest["vocab_size"]:
         raise ValueError("model vocabulary size must match the prepared tokenizer")
+    if (
+        config.validation_context_length is not None
+        and config.validation_context_length > model_config.context_length
+    ):
+        raise ValueError("validation context cannot exceed the model context length")
     if pause_after_step is not None and (type(pause_after_step) is not int or pause_after_step < 1):
         raise ValueError("pause_after_step must be a positive update number")
     device = resolve_device(config.device)
+    if config.max_peak_allocated_bytes is not None and device.type != "cuda":
+        raise ValueError("max_peak_allocated_bytes requires CUDA")
     precision = resolve_precision(config.precision, device, allow_fallback=config.allow_precision_fallback)
     if resume:
         if not run_dir.is_dir():
@@ -355,6 +411,8 @@ def train(
         run_dir.mkdir(parents=True, exist_ok=False)
 
     with FileLock(run_dir / ".train.lock", timeout=0):
+        if config.max_peak_allocated_bytes is not None:
+            torch.cuda.reset_peak_memory_stats(device)
         trainer = _Trainer(data, model_config, config, run_dir, device, precision)
         metrics_path = run_dir / "metrics.jsonl"
         if resume:

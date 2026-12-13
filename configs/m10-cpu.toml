@@ -1,0 +1,100 @@
+[study]
+validation_context_length = 16
+seeds = [42, 43]
+probe_warmup_steps = 1
+probe_measured_steps = 2
+final_evaluation = true
+
+[budget]
+protocol = "tokens"
+train_tokens = 2048
+
+[model]
+context_length = 32
+d_model = 32
+num_heads = 4
+num_layers = 2
+ffn_dim = 128
+dropout = 0.1
+
+[training]
+device = "cpu"
+max_steps = 32
+micro_batch_size = 2
+eval_batch_size = 16
+learning_rate = 0.001
+min_learning_rate = 0.0001
+warmup_steps = 4
+validate_every = 8
+checkpoint_every = 32
+
+[[candidates]]
+name = "conventional"
+
+[[candidates]]
+name = "modern"
+model = { num_kv_heads = 2, position_encoding = "rope", normalization = "rmsnorm", feedforward = "swiglu", ffn_dim = 85 }
+
+[[candidates]]
+name = "system_optimized"
+model = { attention_backend = "sdpa" }
+training = { activation_checkpointing = true }
+
+[[candidates]]
+name = "combined"
+model = { num_kv_heads = 2, position_encoding = "rope", normalization = "rmsnorm", feedforward = "swiglu", ffn_dim = 85, attention_backend = "sdpa" }
+training = { activation_checkpointing = true }
+
+[[candidates]]
+name = "depth_one"
+model = { num_layers = 1 }
+
+[[candidates]]
+name = "mqa"
+model = { num_kv_heads = 1 }
+
+[[candidates]]
+name = "gqa"
+model = { num_kv_heads = 2 }
+
+[[candidates]]
+name = "rope"
+model = { position_encoding = "rope" }
+
+[[candidates]]
+name = "rmsnorm"
+model = { normalization = "rmsnorm" }
+
+[[candidates]]
+name = "swiglu"
+model = { feedforward = "swiglu", ffn_dim = 85 }
+
+[[candidates]]
+name = "adam"
+training = { optimizer = "adam" }
+
+[[candidates]]
+name = "sdpa"
+model = { attention_backend = "sdpa" }
+
+[[candidates]]
+name = "checkpointing"
+training = { activation_checkpointing = true }
+
+[[candidates]]
+name = "microbatch_one"
+training = { micro_batch_size = 1, accumulation_steps = 2 }
+
+[[candidates]]
+name = "context_16"
+model = { context_length = 16 }
+training = { accumulation_steps = 2 }
+
+[[candidates]]
+name = "context_64"
+model = { context_length = 64 }
+training = { micro_batch_size = 1 }
+
+[[candidates]]
+name = "bf16"
+training = { precision = "bf16" }

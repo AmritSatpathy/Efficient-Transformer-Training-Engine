@@ -1,0 +1,86 @@
+{
+  "figures": {
+    "peak-memory-pareto.svg": {
+      "data": "peak-memory.json",
+      "sha256": "91ab78ed4c3cc127485e9d7624209b25dbace794d33afbeebff1e38688b6931b",
+      "source": "runs/m10-cuda-20261214-5CoLdT/analysis/pareto-memory.svg",
+      "x_field": "peak_allocated_cuda_bytes",
+      "y_field": "validation_cross_entropy"
+    },
+    "tokens-pareto-compute.svg": {
+      "data": "tokens.json",
+      "sha256": "8ade688507205d00cd26cd0a78f2665f01c877e352bb8c01dafed07547a814e4",
+      "source": "runs/m10-controlled-h63IP8/analysis/tokens/pareto-compute.svg",
+      "x_field": "estimated_matmul_flops",
+      "y_field": "validation_cross_entropy"
+    }
+  },
+  "reports": {
+    "cuda-unavailable.json": {
+      "plan": "runs/m10-controlled-h63IP8/peak-memory/plan.json",
+      "plan_sha256": "0919c35411e54b727e7f916ab890d012c6bb0d2e008f0ecf378b8bb0508233d4",
+      "snapshot_sha256": "5fdbe85946fd4a2283c33b21380d67dd0021d9cea6e38a32d5a4887259b8209c",
+      "source": "runs/m10-controlled-h63IP8/analysis/peak-memory/report.json",
+      "source_sha256": "dd1e2a7992e8b95c05250a4ec13533616e7d03135c66cd8b24e5955a87a23cdd",
+      "validation_context_length": 128
+    },
+    "optimizer-confirmation.json": {
+      "plan": "runs/m10-controlled-h63IP8/optimizer-confirmation/plan.json",
+      "plan_sha256": "de6096aee1190c6e99d9cfce09af3f792323119b2146877905509a15413f8529",
+      "snapshot_sha256": "0fbfe8ea4a52b9c671698d0f3c032078b0b6257c4f5fb0c2026144b2ade0ddd0",
+      "source": "runs/m10-controlled-h63IP8/analysis/optimizer-confirmation/report.json",
+      "source_sha256": "2ab73e5ed7665c9909c8919be28c2853eb6e9c0cdc53ff1136813f02e245fa88",
+      "validation_context_length": 16
+    },
+    "optimizer-screen.json": {
+      "plan": "runs/m10-controlled-h63IP8/optimizer-screen/plan.json",
+      "plan_sha256": "62c191a29e5678179f8054d7c4830a4b6bd47a1b92c93e75a27ad651730cf34d",
+      "snapshot_sha256": "0ff0b45e0b4c546bb14b5aa29b5a76ad76840ecd611ae7433cf195bdff1aa90c",
+      "source": "runs/m10-controlled-h63IP8/analysis/optimizer-screen/report.json",
+      "source_sha256": "e2a4e7975b922f5e04090b5aa016aaa7ea14a0c2613bb93398d7f93f12f42f56",
+      "validation_context_length": 16
+    },
+    "parameters.json": {
+      "plan": "runs/m10-controlled-h63IP8/parameters/plan.json",
+      "plan_sha256": "8202651af2da17de3431ff84dbaebf6e26c2b269ec07408ff9615d5886c6c487",
+      "snapshot_sha256": "176cd43765aa6054ce0f71ee85d058e520e628d5dc02b351f58be5f18f910348",
+      "source": "runs/m10-controlled-h63IP8/analysis/parameters/report.json",
+      "source_sha256": "17119540924c3d4d9f58a7b3a6feba2cc087611759e0de52ae3bb7126b4c43b5",
+      "validation_context_length": 16
+    },
+    "peak-memory.json": {
+      "plan": "runs/m10-cuda-20261214-5CoLdT/study/plan.json",
+      "plan_sha256": "415885c4ffa871fd4d07cf4aa5af55c25c25c1efa2c99c89750cbbd220972f80",
+      "snapshot_sha256": "ad8676eefdc89b591bd58420075a29c1547a02bfed6e62d117f9a62ddfeb6a16",
+      "source": "runs/m10-cuda-20261214-5CoLdT/analysis/report.json",
+      "source_sha256": "f6b166cd3473ca3d8cef3898506f4c99c62bbd805f8ad88b3c1d5afee5baf65b",
+      "validation_context_length": 128
+    },
+    "tokens.json": {
+      "plan": "runs/m10-controlled-h63IP8/tokens/plan.json",
+      "plan_sha256": "33865e34c7ba06ec42278a272b1742013805fc710c4b9a2ad7dd2b78bfe4e69e",
+      "snapshot_sha256": "b8c47b9438fde9f36dd31b9befda883b8c2f1d8857bb6f3f3caf6551835ed2eb",
+      "source": "runs/m10-controlled-h63IP8/analysis/tokens/report.json",
+      "source_sha256": "c95b3b63f12ac8289cf68c28d2e7046008d26e23d636ed6d4f61a7ccc3a984ea",
+      "validation_context_length": 16
+    },
+    "wall-time.json": {
+      "plan": "runs/m10-controlled-h63IP8/wall-time/plan.json",
+      "plan_sha256": "31c76e60b7bc04abdf58caf8e0b0ce6e85c7a819b819997ab904f2a164f2ea14",
+      "snapshot_sha256": "37666622341b6c82a63e0fa4b29a81e149174853915c45937cbb9f4354a6abf2",
+      "source": "runs/m10-controlled-h63IP8/analysis/wall-time/report.json",
+      "source_sha256": "690897f7260dae263a0463519e2a06e684452a65819f0d4f80beb4ad6e4d07e4",
+      "validation_context_length": 16
+    }
+  },
+  "supporting_files": {
+    "cuda-hardware.csv": {
+      "sha256": "e5f9c7de6606da237000e15b9a01443d1b719d5018b3f03e908b329ef3ff72ea",
+      "source": "runs/m10-cuda-20261214-5CoLdT/hardware.csv"
+    },
+    "tinystories-manifest.json": {
+      "sha256": "47f91536f3d907b71c32ba7b394d524af8c97db9b943bf1bae349fa1729961df",
+      "source": "artifacts/m1-smoke/b25ca7bd4972cff20ca23c2e3ad5dbf9e2f8391559196347482bf1e8356d0f6a/manifest.json"
+    }
+  }
+}

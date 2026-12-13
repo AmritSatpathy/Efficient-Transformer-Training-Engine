@@ -31,6 +31,10 @@ class TrainingConfig:
     precision: Precision = "fp32"
     activation_checkpointing: bool = False
     allow_precision_fallback: bool = False
+    max_train_seconds: float | None = None
+    max_peak_allocated_bytes: int | None = None
+    validation_context_length: int | None = None
+    shuffle_training: bool = True
 
     def __post_init__(self) -> None:
         for name in (
@@ -40,14 +44,23 @@ class TrainingConfig:
             value = getattr(self, name)
             if type(value) is not int or value < 1:
                 raise ValueError(f"{name} must be a positive integer")
-        for name in ("max_steps", "max_tokens", "schedule_steps", "early_stopping_patience"):
+        for name in (
+            "max_steps", "max_tokens", "schedule_steps", "early_stopping_patience",
+            "max_peak_allocated_bytes", "validation_context_length",
+        ):
             value = getattr(self, name)
             if value is not None and (type(value) is not int or value < 1):
                 raise ValueError(f"{name} must be a positive integer when set")
-        if self.max_steps is None and self.max_tokens is None:
-            raise ValueError("set max_steps or max_tokens")
+        if self.max_train_seconds is not None and (
+            type(self.max_train_seconds) not in (int, float)
+            or not math.isfinite(self.max_train_seconds)
+            or self.max_train_seconds <= 0
+        ):
+            raise ValueError("max_train_seconds must be finite and positive when set")
+        if self.max_steps is None and self.max_tokens is None and self.max_train_seconds is None:
+            raise ValueError("set max_steps or max_tokens or max_train_seconds")
         if self.max_steps is None and self.schedule_steps is None:
-            raise ValueError("token-only training requires schedule_steps")
+            raise ValueError("training without max_steps requires schedule_steps")
         if type(self.warmup_steps) is not int or not 0 <= self.warmup_steps < self.schedule_horizon:
             raise ValueError("warmup_steps must be nonnegative and less than the schedule horizon")
         for name in (
@@ -71,7 +84,7 @@ class TrainingConfig:
             raise ValueError("optimizer must be 'sgd', 'adam', or 'adamw'")
         if self.precision not in ("fp32", "fp16", "bf16"):
             raise ValueError("precision must be 'fp32', 'fp16', or 'bf16'")
-        for name in ("activation_checkpointing", "allow_precision_fallback"):
+        for name in ("activation_checkpointing", "allow_precision_fallback", "shuffle_training"):
             if not isinstance(getattr(self, name), bool):
                 raise ValueError(f"{name} must be a boolean")
 

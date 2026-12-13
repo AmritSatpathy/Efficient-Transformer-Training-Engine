@@ -1,0 +1,3 @@
+[budget]
+protocol = "wall_time"
+train_seconds = 0.45

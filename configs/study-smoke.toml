@@ -1,0 +1,49 @@
+[study]
+validation_context_length = 16
+seeds = [42]
+probe_warmup_steps = 1
+probe_measured_steps = 1
+
+[budget]
+protocol = "tokens"
+train_tokens = 128
+
+[model]
+context_length = 32
+d_model = 32
+num_heads = 4
+num_layers = 2
+ffn_dim = 128
+dropout = 0.1
+
+[training]
+device = "cpu"
+max_steps = 16
+micro_batch_size = 2
+eval_batch_size = 16
+learning_rate = 0.001
+min_learning_rate = 0.0001
+warmup_steps = 1
+validate_every = 2
+
+[[candidates]]
+name = "conventional"
+
+[[candidates]]
+name = "modern"
+model = { num_kv_heads = 2, position_encoding = "rope", normalization = "rmsnorm", feedforward = "swiglu", ffn_dim = 85 }
+
+[[candidates]]
+name = "system_optimized"
+model = { attention_backend = "sdpa" }
+training = { activation_checkpointing = true }
+
+[[candidates]]
+name = "combined"
+model = { num_kv_heads = 2, position_encoding = "rope", normalization = "rmsnorm", feedforward = "swiglu", ffn_dim = 85, attention_backend = "sdpa" }
+training = { activation_checkpointing = true }
+
+[[candidates]]
+name = "small"
+model = { num_layers = 1, d_model = 16, context_length = 16, ffn_dim = 64 }
+training = { micro_batch_size = 1, accumulation_steps = 2 }

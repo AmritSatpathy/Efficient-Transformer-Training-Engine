@@ -22,6 +22,28 @@ def main() -> None:
     train.add_argument("--resume", action="store_true", help="resume from the run's last.pt")
     train.add_argument("--pause-after-step", type=int, help="pause after this update attempt")
     train.set_defaults(handler=_train)
+    profile = commands.add_parser("profile", help="measure a bounded sequence of training updates")
+    profile.add_argument("--data", required=True, help="prepared cache directory")
+    profile.add_argument("--config", required=True, help="TOML model and training configuration")
+    profile.add_argument("--warmup-steps", type=int, default=2)
+    profile.add_argument("--steps", type=int, default=3, help="measured training updates")
+    profile.add_argument("--trace", help="optional new path for the separate Chrome trace")
+    profile.set_defaults(handler=_profile)
+    study = commands.add_parser("study", help="screen and train a matrix under one budget protocol")
+    study.add_argument("--data", required=True, help="prepared cache directory")
+    study.add_argument("--config", required=True, help="TOML candidate matrix and budget configuration")
+    study.add_argument("--budget", help="optional TOML file replacing the matrix's [budget] table")
+    study.add_argument("--run-dir", required=True, help="new or existing directory for this study")
+    study.set_defaults(handler=_study)
+    report = commands.add_parser("report", help="plot and summarize one completed study")
+    report.add_argument("--study", required=True, help="directory containing a study plan and summary")
+    report.add_argument("--output", required=True, help="new directory for the report and figures")
+    report.add_argument("--reference", help="name of the reference candidate for paired ablations")
+    report.set_defaults(handler=_report)
+    finalize = commands.add_parser("finalize", help="score a predeclared study winner on held-out data")
+    finalize.add_argument("--study", required=True, help="directory for a completed final study")
+    finalize.add_argument("--data", required=True, help="prepared cache from the study")
+    finalize.set_defaults(handler=_finalize)
     generate = commands.add_parser("generate", help="generate text from a decoder checkpoint")
     generate.add_argument("--data", required=True, help="prepared cache directory for the tokenizer")
     generate.add_argument("--checkpoint", required=True)
@@ -62,6 +84,30 @@ def _train(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     from .training.cli import train_command
 
     train_command(parser, args)
+
+
+def _profile(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    from .profiling.cli import profile_command
+
+    profile_command(parser, args)
+
+
+def _study(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    from .experiments.cli import study_command
+
+    study_command(parser, args)
+
+
+def _report(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    from .experiments.cli import report_command
+
+    report_command(parser, args)
+
+
+def _finalize(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    from .experiments.cli import finalize_command
+
+    finalize_command(parser, args)
 
 
 def _generate(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:

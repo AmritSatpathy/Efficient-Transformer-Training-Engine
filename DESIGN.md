@@ -7,13 +7,14 @@ The unit of comparison is a versioned run configuration linked to one dataset ma
 | Path | Responsibility | Milestone |
 | --- | --- | --- |
 | `src/efficient_transformer_training_engine/data/` | TinyStories ingestion, split assignment, tokenizer, cache, packed datasets and loaders | M1 |
-| `src/efficient_transformer_training_engine/model/` | Baseline decoder, attention and architecture variants | M2, M4–M5 |
+| `src/efficient_transformer_training_engine/model/` | Baseline decoder, attention and architecture variants | M2, M4–M5, M8 |
 | `src/efficient_transformer_training_engine/training/` | Loop, checkpoint state, decoding, schedules and reference optimizers | M3, M6–M7 |
 | `src/efficient_transformer_training_engine/profiling/` | Runtime capabilities, timing, memory and SDPA dispatch traces | M8 |
-| `src/efficient_transformer_training_engine/experiments/` | Candidate definitions, protocol checks, trials and Pareto selection | M9–M10 |
-| `configs/` | Versioned smoke, local GPU and extended experiment profiles | M2–M9 |
+| `src/efficient_transformer_training_engine/experiments/` | Candidate definitions, trials, Pareto selection, figures and final scoring | M9–M10 |
+| `configs/` | Versioned smoke, controlled CPU studies and a bounded local CUDA profile | M2–M10 |
 | `tests/` | Offline unit and integration tests, plus capability-dependent GPU tests | M1 onward |
 | `docs/decisions/`, `docs/learning/` | Design decisions and mathematical implementation notes | M0 onward |
+| `REPORT.md`, `docs/evidence/m10/` | Research report, measured figures, and portable analysis snapshots | M11 |
 | `artifacts/`, `runs/` | Local data caches and generated experiment artifacts | M1 onward |
 
 ## Data and evaluation
@@ -44,7 +45,7 @@ Linear and embedding weights start with normal standard deviation `0.02`, scaled
 
 `next_token_loss` scores the loader's shifted targets, ignores `-100`, and can return the valid-token sum or mean. A batch with no valid targets returns a differentiable zero, leaving the trainer responsible for deciding whether to perform an update. With right padding, every scored query precedes the padding and the causal mask blocks padded keys for those queries. Other padding and document-boundary attention policies require explicit masks.
 
-Optimized attention backends are planned for M8.
+`attention_backend` defaults to `"reference"`. The `"sdpa"` option passes the actual Q, K, and V tensors to PyTorch SDPA. Ordinary decoder batches use its causal flag, and evaluation sets attention dropout to zero. CUDA shared-KV runs request PyTorch GQA. The CPU path expands shared K/V to the query-head count for SDPA compatibility. PyTorch selects the eligible kernel for the tensors and runtime. If it reports no available kernel, the call falls back to the grouped reference path. Allocator failures propagate to the probe. [SDPA and profiling decision](docs/decisions/0008-sdpa-and-training-profiling.md)
 
 ## Training and resume
 
@@ -56,9 +57,9 @@ The one-based update attempt controls linear warmup and cosine decay. Warmup rea
 
 The trainer reads official train and development validation only. Validation reports total negative log likelihood divided by the valid target count, and perplexity is its exponential. Validate at the configured interval and at a step or token limit. Early stopping counts consecutive validations without the configured minimum improvement in cross-entropy. Keep the best decoder weights separately from the latest resumable checkpoint.
 
-Training uses a seeded permutation of packed examples for each epoch and the saved index of the next micro-batch. A checkpoint records model, optimizer and scaler state, update and skip counts, data cursor, budgets consumed, validation and early-stopping state, and Python, NumPy, CPU Torch, and selected-device CUDA RNG state. The scheduler position follows from the saved attempt count and immutable schedule configuration. Restore requires the same model, optimizer selection, training config, effective precision, and prepared dataset manifest. Legacy checkpoints with an implicit optimizer and precision load as AdamW and FP32. [Training and checkpoint decision](docs/decisions/0003-training-and-resume.md)
+Standalone training defaults to a seeded permutation of packed examples for each epoch. Studies traverse each packed epoch in order. Both paths save the index of the next micro-batch. A checkpoint records model, optimizer and scaler state, update and skip counts, data cursor, budgets consumed, validation and early-stopping state, and Python, NumPy, CPU Torch, and selected-device CUDA RNG state. The scheduler position follows from the saved attempt count and immutable schedule configuration. Restore requires the same model, optimizer selection, training config, effective precision, and prepared dataset manifest. Legacy checkpoints with an implicit optimizer and precision load as AdamW and FP32. [Training and checkpoint decision](docs/decisions/0003-training-and-resume.md)
 
-`run.json` records the environment, seeds, configuration, effective precision and dataset manifest. Each update writes one JSONL row with valid targets, learning rate, loss, pre-clip gradient norm, loss scale, skip status, update time, throughput and any validation metrics. Non-finite loss or norm values on skipped updates are JSON null. Update timing includes batch retrieval and gradient/optimizer work. It excludes epoch permutation construction, validation and checkpoint I/O. CUDA timing synchronizes after the update when CUDA is used. This throughput is for run monitoring. M8 will add warmed benchmark measurements.
+`run.json` records the environment, seeds, configuration, effective precision and dataset manifest. Each update writes one JSONL row with valid targets, learning rate, loss, pre-clip gradient norm, loss scale, skip status, update time, throughput and any validation metrics. Non-finite loss or norm values on skipped updates are JSON null. Update timing includes batch retrieval and gradient/optimizer work. It excludes epoch permutation construction, validation and checkpoint I/O. CUDA timing synchronizes after the update when CUDA is used. Use the separate profile command for warmed measurements.
 
 ## Precision and activation checkpointing
 
@@ -73,15 +74,37 @@ Greedy decoding takes the maximum next-token logit. Sampling divides shifted log
 ## Resource constraints and measurement
 
 - **Smoke profile.** [CPU configuration](configs/smoke.toml) with two layers, width 32, context 32 and six updates. Use a small prepared dataset to verify training, checkpoint restore, evaluation and generation.
-- **Local GPU profile.** Starting candidate of four layers, width 256, eight query heads, context 256, and vocabulary target 8192. Start at micro-batch one and a short token budget. Record CUDA availability, device capability, free and total memory. Probe a representative step that allocates optimizer state and measure allocated and reserved peaks before selecting a configuration. Treat the GPU name and advertised VRAM as insufficient evidence of free memory.
+- **Local GPU profile.** The [bounded CUDA matrix](configs/m10-local-cuda.toml) starts at four layers, width 256, eight query heads, context 256, and micro-batch one. It derives vocabulary size from the prepared cache. The verified M10 run used vocabulary 512 with that cache. Probe a representative step that allocates optimizer state and record allocated and reserved peaks, device capability, and live free memory before admitting a candidate. [CUDA run evidence](PROGRESS.md#m10-cuda-acceptance)
 - **Extended profile.** Larger subsets and models, multiple seeds, and the full candidate matrix. Require explicit approval to launch extended training.
 
-Use synchronized CUDA event timings for forward, backward, and optimizer phases. Measure end-to-end throughput including input delivery in a separate warmed run. Record both CUDA allocator peaks and tensor bytes for model and optimizer state. Report CPU results with GPU measurements marked unavailable. Capture actual SDPA dispatch in a separate profiler pass. Reserve headroom for allocator variability and other processes, and record OOM trials with their phase and configuration.
+## Bounded training profiling
 
-For an analytical estimate, count matrix-multiply multiply-adds as two FLOPs, with backward approximately two times forward for dense matrix multiplies. Projection and feedforward work scale with token count. Dense attention score/context work scales with `B × layers × Hq × T² × d_head`; effective causal kernel work varies. Report whether vocabulary projection, recomputation and padding are included. Profiled timing and estimated FLOPs answer different questions.
+The profile command seeds a fresh model and uses the same update, gradient accumulation, precision, and clipping path as training. Warmup and measured update counts come from the profiling arguments. The profile runs at the configured peak learning rate and uses the training batch sizes, data order, and epoch boundaries. It reports scored targets and padded positions separately. The measured region includes input retrieval and update work. Validation, training checkpoints, and the profiler trace sit outside this measurement.
+
+Use CUDA events on the selected stream for forward, backward, and optimizer phases. On CPU use wall time for these phases. The forward phase includes transfers and loss computation. The optimizer phase includes unscaling, clipping, and the parameter update. End-to-end throughput divides scored targets by elapsed wall time through the synchronized update, which includes data fetch time. Stage timings aggregate micro-batches and report milliseconds per attempted update.
+
+The probe records starting free and total CUDA memory and resets allocator peaks after warmup. The measured peak includes live model, gradient, and optimizer allocations. Reserved bytes also include caching allocator storage. CPU reports use null for CUDA memory. Parameter and optimizer-state bytes count logical tensor storage, with tied parameters counted once and CPU optimizer counters included. A separate profiler update replays a representative measured batch group and exposes its observed SDPA operators, optional CUDA activities, and shapes. Unrecognized dispatch retains the raw operator names. Report OOM with the benchmark stage and available update phase.
+
+The FLOP estimate counts dense matrix multiplies at two FLOPs per multiply-add, two forward equivalents for backward, and one extra block forward for activation checkpointing. It uses the actual padded input shapes and projection widths, including the vocabulary projection. The score and value products use the full dense attention square as a common estimate. Effective work of causal kernels and checkpoint early exit can differ. The estimate excludes normalization, activations, softmax, loss, optimizer, and other pointwise operations. [Cost model and timing scope](docs/decisions/0008-sdpa-and-training-profiling.md)
+
+## Budgeted candidate studies
+
+The planner screens model size and runtime precision before a short warmed probe. CUDA trials record device capability, live free memory, and the largest allocations and reservations observed during setup, warmup, and measurement. The peak-memory protocol also checks final training peaks, including validation. Checks occur at update boundaries, so a single update can exceed a proposed cap or raise an allocator OOM. Rejections and OOMs remain in the trial log and the study moves on to the next candidate or seed.
+
+Set one budget protocol per study. Token, approximate parameter, and peak-memory studies use the same number of valid training targets across candidates. The latter two also enforce their parameter band or CUDA allocation cap. Wall-time studies count elapsed wall time through each update, including data fetch and synchronization. They reserve the longest observed update duration and exclude timing overruns from selection. Probe and complete training wall time are reported separately so setup, validation, and checkpoint costs remain visible.
+
+Candidates use the same training-token order, development validation context and batch size, and model seed list. Training window length and gradient grouping can vary. Rank by mean final validation cross-entropy across the full seed set. Compare its Pareto trade-off with each measured resource independently. Report exact ties and exclude candidates with incomplete seed coverage. An atomic result per attempt supports restart without repeating completed work. [Budget planning decision](docs/decisions/0009-compute-budget-planning.md)
 
 ## Trial design and risks
 
 Start with conventional architecture + reference systems, modern architecture + reference systems, conventional architecture + optimized systems, and the combined candidate. Follow with one-factor ablations and a small depth/width/context feasibility matrix. Keep protocols for matched tokens, approximately matched parameters, fixed measured wall time, and fixed peak allocated CUDA memory as separately keyed trials. Report actual tokens, parameters, time and memory for every trial. Match optimizer tuning allowances, evaluation tokens, tokenizer, and seeds where applicable. Report search cost, failed probes and repeated-trial variability.
 
 A laptop GPU can be constrained by shared VRAM, thermal and power limits, drivers and WSL integration. Check free memory immediately before each trial and record warmup, power context and competing workloads. On a CPU-only or inaccessible GPU environment, defer GPU claims. TinyStories' synthetic distribution, possible paraphrase overlap, context-dependent packing, variable GPU kernels and single-seed variance constrain the conclusions. A feasible candidate or a single run supports an engineering observation. Comparative claims require repeated controlled runs.
+
+## Analysis and held-out evaluation
+
+The report reads one completed study's plan, terminal results and metric logs. It records provenance, includes failed candidates and search cost, and uses shared successful seeds for paired ablation differences. Plot development loss and perplexity, active training throughput, and validation quality versus estimated FLOPs or measured CUDA memory. Count unavailable CUDA evidence explicitly.
+
+The final scorer requires an opt-in in the immutable study plan. It freezes the validation winner's terminal checkpoints with a digest per seed before accessing held-out data. Score each checkpoint on the same held-out token stream and context with CPU FP32. Write a per-seed start receipt before evaluation and replace it atomically with the score. A restart reuses committed scores and refuses to replay an interrupted held-out pass. [Analysis and held-out decision](docs/decisions/0010-experiment-analysis-and-heldout.md)
+
+The portfolio report links numerical results to preserved analysis snapshots and source artifact hashes. The snapshots include per-seed losses and resource measurements. Local runs retain the full logs and checkpoints for reproducing the analysis. [Evidence index](docs/evidence/m10/README.md)

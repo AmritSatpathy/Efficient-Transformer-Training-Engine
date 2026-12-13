@@ -1,0 +1,833 @@
+{
+  "ablations": [
+    {
+      "attempted_seeds": 2,
+      "candidate": "conventional",
+      "mean_validation_cross_entropy_delta": null,
+      "outcomes": {
+        "rejected": 2
+      },
+      "paired_seeds": [],
+      "reference": "conventional",
+      "sample_sd_delta": null,
+      "settings_changed": {
+        "model": {},
+        "training": {}
+      }
+    },
+    {
+      "attempted_seeds": 2,
+      "candidate": "modern",
+      "mean_validation_cross_entropy_delta": null,
+      "outcomes": {
+        "rejected": 2
+      },
+      "paired_seeds": [],
+      "reference": "conventional",
+      "sample_sd_delta": null,
+      "settings_changed": {
+        "model": {
+          "feedforward": [
+            "gelu",
+            "swiglu"
+          ],
+          "ffn_dim": [
+            1024,
+            683
+          ],
+          "normalization": [
+            "layernorm",
+            "rmsnorm"
+          ],
+          "num_kv_heads": [
+            null,
+            2
+          ],
+          "position_encoding": [
+            "learned",
+            "rope"
+          ]
+        },
+        "training": {}
+      }
+    },
+    {
+      "attempted_seeds": 2,
+      "candidate": "system_optimized",
+      "mean_validation_cross_entropy_delta": null,
+      "outcomes": {
+        "rejected": 2
+      },
+      "paired_seeds": [],
+      "reference": "conventional",
+      "sample_sd_delta": null,
+      "settings_changed": {
+        "model": {
+          "attention_backend": [
+            "reference",
+            "sdpa"
+          ]
+        },
+        "training": {
+          "activation_checkpointing": [
+            false,
+            true
+          ],
+          "precision": [
+            "fp32",
+            "fp16"
+          ]
+        }
+      }
+    },
+    {
+      "attempted_seeds": 2,
+      "candidate": "combined",
+      "mean_validation_cross_entropy_delta": null,
+      "outcomes": {
+        "rejected": 2
+      },
+      "paired_seeds": [],
+      "reference": "conventional",
+      "sample_sd_delta": null,
+      "settings_changed": {
+        "model": {
+          "attention_backend": [
+            "reference",
+            "sdpa"
+          ],
+          "feedforward": [
+            "gelu",
+            "swiglu"
+          ],
+          "ffn_dim": [
+            1024,
+            683
+          ],
+          "normalization": [
+            "layernorm",
+            "rmsnorm"
+          ],
+          "num_kv_heads": [
+            null,
+            2
+          ],
+          "position_encoding": [
+            "learned",
+            "rope"
+          ]
+        },
+        "training": {
+          "activation_checkpointing": [
+            false,
+            true
+          ],
+          "precision": [
+            "fp32",
+            "fp16"
+          ]
+        }
+      }
+    },
+    {
+      "attempted_seeds": 2,
+      "candidate": "depth_two",
+      "mean_validation_cross_entropy_delta": null,
+      "outcomes": {
+        "rejected": 2
+      },
+      "paired_seeds": [],
+      "reference": "conventional",
+      "sample_sd_delta": null,
+      "settings_changed": {
+        "model": {
+          "num_layers": [
+            4,
+            2
+          ]
+        },
+        "training": {}
+      }
+    },
+    {
+      "attempted_seeds": 2,
+      "candidate": "fp16",
+      "mean_validation_cross_entropy_delta": null,
+      "outcomes": {
+        "rejected": 2
+      },
+      "paired_seeds": [],
+      "reference": "conventional",
+      "sample_sd_delta": null,
+      "settings_changed": {
+        "model": {},
+        "training": {
+          "precision": [
+            "fp32",
+            "fp16"
+          ]
+        }
+      }
+    },
+    {
+      "attempted_seeds": 2,
+      "candidate": "bf16",
+      "mean_validation_cross_entropy_delta": null,
+      "outcomes": {
+        "rejected": 2
+      },
+      "paired_seeds": [],
+      "reference": "conventional",
+      "sample_sd_delta": null,
+      "settings_changed": {
+        "model": {},
+        "training": {
+          "precision": [
+            "fp32",
+            "bf16"
+          ]
+        }
+      }
+    },
+    {
+      "attempted_seeds": 2,
+      "candidate": "sdpa",
+      "mean_validation_cross_entropy_delta": null,
+      "outcomes": {
+        "rejected": 2
+      },
+      "paired_seeds": [],
+      "reference": "conventional",
+      "sample_sd_delta": null,
+      "settings_changed": {
+        "model": {
+          "attention_backend": [
+            "reference",
+            "sdpa"
+          ]
+        },
+        "training": {}
+      }
+    },
+    {
+      "attempted_seeds": 2,
+      "candidate": "checkpointing",
+      "mean_validation_cross_entropy_delta": null,
+      "outcomes": {
+        "rejected": 2
+      },
+      "paired_seeds": [],
+      "reference": "conventional",
+      "sample_sd_delta": null,
+      "settings_changed": {
+        "model": {},
+        "training": {
+          "activation_checkpointing": [
+            false,
+            true
+          ]
+        }
+      }
+    }
+  ],
+  "candidate_scores": [],
+  "dataset_identity": {
+    "config": {
+      "revision": "f54c09fd23315a6f9c86f9dc80f725de7d8f9c64",
+      "split_seed": 42,
+      "test_documents": 8,
+      "train_documents": 32,
+      "validation_documents": 8,
+      "vocab_size": 512
+    },
+    "datasets_version": "5.2.0",
+    "schema": 1,
+    "source": "roneneldan/TinyStories",
+    "token_dtype": "<u4",
+    "tokenizers_version": "0.23.3",
+    "unicode_version": "15.0.0"
+  },
+  "environment": {
+    "device": "cuda",
+    "torch": "2.15.0+cpu",
+    "unavailable": "CUDA is unavailable in this PyTorch environment"
+  },
+  "failed_trials_cost": {
+    "probe_scored_tokens": 0,
+    "probe_seconds": 0.0,
+    "training_scored_tokens": 0,
+    "training_wall_seconds": 0.0
+  },
+  "figures": [],
+  "heldout": null,
+  "heldout_path": null,
+  "outcomes": {
+    "rejected": 18
+  },
+  "pareto_frontiers": {
+    "estimated_matmul_flops": [],
+    "peak_allocated_cuda_bytes": [],
+    "training_seconds": []
+  },
+  "plan": "plan.json",
+  "protocol": {
+    "parameter_tolerance": null,
+    "peak_allocated_cuda_bytes": 1073741824,
+    "protocol": "peak_memory",
+    "target_parameters": null,
+    "train_seconds": null,
+    "train_tokens": 8192
+  },
+  "reference": "conventional",
+  "search_cost": {
+    "interrupted_attempts": 0,
+    "interrupted_logged_training_seconds": 0.0,
+    "probe_scored_tokens": 0,
+    "probe_seconds": 0.0,
+    "training_scored_tokens": 0,
+    "training_wall_seconds": 0.0
+  },
+  "seeds": [
+    42,
+    43
+  ],
+  "selected_candidate": null,
+  "study_directory": "runs/m10-controlled-h63IP8/peak-memory",
+  "summary": "summary.json",
+  "throughput_context_candidates": [
+    "conventional"
+  ],
+  "trials": [
+    {
+      "candidate": "conventional",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 3356160,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/conventional/42/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 42,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    },
+    {
+      "candidate": "conventional",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 3356160,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/conventional/43/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 43,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    },
+    {
+      "candidate": "modern",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 2895960,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/modern/42/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 42,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    },
+    {
+      "candidate": "modern",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 2895960,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/modern/43/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 43,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    },
+    {
+      "candidate": "system_optimized",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 3356160,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/system_optimized/42/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 42,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    },
+    {
+      "candidate": "system_optimized",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 3356160,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/system_optimized/43/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 43,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    },
+    {
+      "candidate": "combined",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 2895960,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/combined/42/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 42,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    },
+    {
+      "candidate": "combined",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 2895960,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/combined/43/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 43,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    },
+    {
+      "candidate": "depth_two",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 1776640,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/depth_two/42/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 42,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    },
+    {
+      "candidate": "depth_two",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 1776640,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/depth_two/43/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 43,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    },
+    {
+      "candidate": "fp16",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 3356160,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/fp16/42/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 42,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    },
+    {
+      "candidate": "fp16",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 3356160,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/fp16/43/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 43,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    },
+    {
+      "candidate": "bf16",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 3356160,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/bf16/42/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 42,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    },
+    {
+      "candidate": "bf16",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 3356160,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/bf16/43/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 43,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    },
+    {
+      "candidate": "sdpa",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 3356160,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/sdpa/42/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 42,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    },
+    {
+      "candidate": "sdpa",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 3356160,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/sdpa/43/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 43,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    },
+    {
+      "candidate": "checkpointing",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 3356160,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/checkpointing/42/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 42,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    },
+    {
+      "candidate": "checkpointing",
+      "checkpoint": null,
+      "effective_precision": null,
+      "estimated_matmul_flops": 0,
+      "max_pre_clip_gradient_norm": null,
+      "metrics_path": null,
+      "parameters": 3356160,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": null,
+      "probe_scored_tokens": 0,
+      "probe_seconds": 0.0,
+      "reason": "CUDA is unavailable in this PyTorch environment",
+      "result_path": "trials/checkpointing/43/attempt-0001/result.json",
+      "scored_tokens": 0,
+      "seed": 43,
+      "skipped_updates": 0,
+      "stage": "setup",
+      "status": "rejected",
+      "training_loss": null,
+      "training_seconds": 0.0,
+      "training_tokens_per_second": null,
+      "training_wall_seconds": 0.0,
+      "update_attempts": 0,
+      "validation_cross_entropy": null,
+      "validation_perplexity": null,
+      "validation_tokens": null
+    }
+  ],
+  "unavailable_figures": {
+    "loss.svg": "no accepted trial data for this figure",
+    "memory-model-size.svg": "no eligible CUDA measurements",
+    "pareto-compute.svg": "no accepted trial data for this figure",
+    "pareto-memory.svg": "no eligible CUDA measurements",
+    "perplexity-time.svg": "no accepted trial data for this figure",
+    "perplexity-tokens.svg": "no accepted trial data for this figure",
+    "throughput-context.svg": "no accepted trial data for this figure"
+  }
+}

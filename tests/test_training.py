@@ -338,7 +338,7 @@ def test_resume_rejects_invalid_data_cursor(data: PreparedData, tmp_path: Path) 
     assert len(records(run)) == 1
 
 
-@pytest.mark.parametrize("milestone", [3, 4, 5, 6])
+@pytest.mark.parametrize("milestone", [3, 4, 5, 6, 7, 8])
 def test_legacy_checkpoint_load_and_resume(
     data: PreparedData, tmp_path: Path, milestone: int
 ) -> None:
@@ -349,16 +349,27 @@ def test_legacy_checkpoint_load_and_resume(
         )
     if milestone >= 5:
         model_config = replace(model_config, normalization="rmsnorm", feedforward="swiglu")
-    if milestone == 6:
+    if milestone >= 6:
         config = replace(config, optimizer="adam")
+    if milestone >= 7:
+        config = replace(config, activation_checkpointing=True)
+    if milestone >= 8:
+        model_config = replace(model_config, attention_backend="sdpa")
     run = tmp_path / "legacy"
     paused = train(data, model_config, config, run, pause_after_step=1)
     legacy = read_checkpoint(paused.checkpoint)
-    for field in ("precision", "activation_checkpointing", "allow_precision_fallback"):
+    for field in ("max_train_seconds", "max_peak_allocated_bytes", "validation_context_length", "shuffle_training"):
         del legacy["training_config"][field]
-    del legacy["effective_precision"]
-    del legacy["grad_scaler"]
-    del legacy["state"]["skipped_updates"]
+    for field in ("input_positions", "longest_update_seconds"):
+        del legacy["state"][field]
+    if milestone < 8:
+        del legacy["model_config"]["attention_backend"]
+    if milestone < 7:
+        for field in ("precision", "activation_checkpointing", "allow_precision_fallback"):
+            del legacy["training_config"][field]
+        del legacy["effective_precision"]
+        del legacy["grad_scaler"]
+        del legacy["state"]["skipped_updates"]
     if milestone < 6:
         del legacy["training_config"]["optimizer"]
     if milestone < 5:
@@ -384,18 +395,18 @@ def test_legacy_checkpoint_load_and_resume(
 
 
 @pytest.mark.parametrize(
-    ("kv_heads", "positions", "normalization", "feedforward", "optimizer"),
+    ("kv_heads", "positions", "normalization", "feedforward", "optimizer", "backend"),
     [
-        (None, "learned", "layernorm", "gelu", "adamw"),
-        (2, "rope", "layernorm", "gelu", "adam"),
-        (1, "learned", "layernorm", "gelu", "sgd"),
-        (2, "rope", "rmsnorm", "swiglu", "adamw"),
+        (None, "learned", "layernorm", "gelu", "adamw", "reference"),
+        (2, "rope", "layernorm", "gelu", "adam", "reference"),
+        (1, "learned", "layernorm", "gelu", "sgd", "reference"),
+        (2, "rope", "rmsnorm", "swiglu", "adamw", "sdpa"),
     ],
 )
 def test_train_and_generate_cli(
     data: PreparedData, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture,
     kv_heads: int | None, positions: str, normalization: str, feedforward: str,
-    optimizer: str,
+    optimizer: str, backend: str,
 ) -> None:
     config, run = tmp_path / "run.toml", tmp_path / "run"
     attention_settings = (
@@ -405,9 +416,10 @@ def test_train_and_generate_cli(
         "" if normalization == "layernorm" else f'normalization="{normalization}"\n'
     ) + ("" if feedforward == "gelu" else f'feedforward="{feedforward}"\n')
     optimizer_setting = "" if optimizer == "adamw" else f'optimizer="{optimizer}"\n'
+    backend_setting = "" if backend == "reference" else f'attention_backend="{backend}"\n'
     config.write_text(
         "[model]\ncontext_length=8\nd_model=16\nnum_heads=4\nnum_layers=1\nffn_dim=24\n"
-        f"{attention_settings}{block_settings}"
+        f"{attention_settings}{block_settings}{backend_setting}"
         "[training]\nmax_steps=2\nvalidate_every=2\n"
         f"{optimizer_setting}",
         encoding="utf-8",
@@ -430,6 +442,7 @@ def test_train_and_generate_cli(
     assert model_settings["position_encoding"] == positions
     assert model_settings["normalization"] == normalization
     assert model_settings["feedforward"] == feedforward
+    assert model_settings["attention_backend"] == backend
     monkeypatch.setattr(sys, "argv", [
         "ette", "generate", "--data", str(data.directory), "--checkpoint", resumed["best_checkpoint"],
         "--prompt", "A", "--max-new-tokens", "3",

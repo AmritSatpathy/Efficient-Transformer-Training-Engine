@@ -69,7 +69,7 @@ Ran each configuration for two CPU updates and 256 scored training targets from 
 - **M5 reverified.** All **38** targeted normalization, feedforward, and training tests passed before M6. Recomputed the width-128 GELU and width-85 SwiGLU parameter counts and forward matrix FLOPs from their model projections. A paused M5 RMSNorm and SwiGLU AdamW checkpoint resumed through its final update with bitwise-identical CPU model weights and optimizer state, and matching loss, learning-rate, and validation records.
 - **M6 complete.** Added educational plain SGD, Adam, and AdamW with dense updates, parameter-group options, and optimizer state round trips. Adam uses coupled L2 and AdamW uses decoupled decay. Training selects the corresponding PyTorch optimizer and defaults to AdamW for both new and legacy configurations. The learning rate still follows the absolute optimizer step and the saved warmup and cosine settings. [Design decision](docs/decisions/0006-optimizers-and-schedules.md)
 - **Tests.** The targeted optimizer and training suite passed **55 tests**. `OMP_NUM_THREADS=1 HF_HUB_OFFLINE=1 uv run --locked --offline pytest -q -rs` passed **157 tests** in the sandbox. The remaining two-worker M1 test passed separately with local socket access, accounting for all **158 tests**. Coverage includes deterministic FP64 equivalence to PyTorch, moment and per-parameter step checks, zero and absent gradients, nonzero decay, serialization, invalid inputs, legacy resume, optimizer selection, schedule endpoints, and exact CPU resume through warmup and the cosine floor for all three PyTorch optimizers.
-- **Optimizer comparison plan.** Defined a matched screening allowance of 18 runs and 294,912 scored training targets per optimizer, with paired seeds and fixed validation coverage. This plan covers learning-rate and decay sensitivity, convergence, and training stability in M10. [Tuning budget](EXPERIMENTS.md#planned-optimizer-tuning-budget)
+- **Optimizer comparison plan.** Defined a matched screening allowance of 18 runs and 294,912 scored training targets per optimizer, with paired seeds and fixed validation coverage. This plan covers learning-rate and decay sensitivity, convergence, and training stability in M10. [Tuning budget](EXPERIMENTS.md#optimizer-tuning-budget)
 
 #### Optimizer CPU smoke
 
@@ -91,4 +91,85 @@ Ran each built-in optimizer for four CPU updates and 512 scored training targets
 - **CPU TinyStories smoke.** The GQA, RoPE, RMSNorm, and SwiGLU decoder with dropout ran for **3 update attempts and 192 training targets**. FP32 activation checkpointing and the explicit BF16 request that fell back to FP32 both resumed after step 1 and matched uninterrupted weights, optimizer state, and non-timing metrics bit for bit. Final validation cross-entropy was **6.227852** over **2,508 targets** in all three runs.
 - **Hardware evidence.** The locked build reported PyTorch 2.15.0+cpu and no CUDA. The out-of-sandbox NVIDIA device listing also failed to initialize NVML. The FP16 and native BF16 CUDA integration cases were skipped on capability. CUDA execution and GPU memory or timing gains remain unverified.
 
-M8–M11 are planned. Comparative model and optimizer quality remain unverified.
+### M8 optimized attention and profiling
+
+- **M7 reverified.** The targeted precision and training suite passed **49 tests** with two CUDA skips before M8. A checkpoint saved by M7 with activation checkpointing enabled resumed under M8 and reproduced the original weights, optimizer and scaler state, and non-timing metrics bit for bit.
+- **M8 implemented.** Added opt-in PyTorch SDPA with automatic dispatch and a traced reference fallback for missing kernels. Reference attention remains the default. The bounded `profile` command records warmed data, forward, backward, optimizer, and throughput measurements. It also records CUDA allocator peaks when available, parameter and optimizer tensor bytes, estimated training matmul FLOPs, and dispatch evidence from a separate trace. An allocator failure produces an OOM result with its stage and a phase when available. [Design decision](docs/decisions/0008-sdpa-and-training-profiling.md)
+- **Tests.** The targeted attention, profiling, and training suite passed **60 tests** with four CUDA skips. `OMP_NUM_THREADS=1 HF_HUB_OFFLINE=1 uv run --locked --offline pytest -q -rs` passed **192 tests** in the sandbox with those four skips and the existing two-worker DataLoader skip. The DataLoader case passed separately with local socket access, for **193 passing tests and four CUDA skips** overall. Coverage includes FP64 output and gradient parity, mask and dropout behavior, actual CPU dispatch, simulated missing-kernel fallback and allocator OOM, padded-tail and warmup accounting, CLI trace export, and checkpoint resume.
+- **Hardware evidence.** PyTorch reported 2.15.0+cpu and zero visible CUDA devices. The out-of-sandbox NVIDIA listing failed to initialize NVML. The M8 CUDA event, allocator, and dispatch tests skipped on capability. GPU time, memory, dispatch, and CUDA OOM recovery remain unverified.
+
+#### CPU profiling smoke
+
+Ran reference and SDPA sequentially on the pinned TinyStories cache with one CPU thread, seed 42, FP32, two KV heads, and zero dropout in both arms. Each arm warmed up for two updates, measured three updates over **384 scored targets**, then traced one separate update. Both reported **163,072 parameter bytes**, **326,256 optimizer tensor bytes**, and **99,090,432 estimated training matmul FLOPs** over the measured updates. CUDA memory fields were null.
+
+| Attention | Observed backend | Forward ms/update | Backward ms/update | Optimizer ms/update | Data ms/update | Scored targets/s |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Reference | Reference | 3.448 | 4.240 | 2.093 | 0.400 | 12,262 |
+| PyTorch SDPA | CPU flash | 3.402 | 4.274 | 2.941 | 0.471 | 11,240 |
+
+The SDPA trace contains `aten::_scaled_dot_product_flash_attention_for_cpu` and its backward operator. These single-probe timings verify instrumentation on this setup. Local configs, JSON reports, and the trace are in the ignored directory `runs/m8-cpu-smoke-46eVeN/`.
+
+### M9 budget planner
+
+- **M8 reverified.** The previous attention, profiling, and training acceptance suite passed **60 tests** with four CUDA skips. The compatibility suite now also checks that an M8-format SDPA checkpoint resumes to the same weights as uninterrupted CPU training.
+- **M9 implemented.** The `study` command takes a curated matrix with paired seeds and one resource protocol. It screens candidates with warmed probes and persists feasibility decisions, OOMs, validation results, and search costs. Restart reuses finished trials and retries an interrupted seed in a separate attempt directory. Selection uses final development validation and reports separate compute, time, and measured-memory Pareto frontiers. [Design decision](docs/decisions/0009-compute-budget-planning.md), [Study quickstart](QUICKSTART.md#run-a-budgeted-study)
+- **Tests.** The targeted experiment, SDPA, profiling, and training suite passed **77 tests** with five CUDA skips. `OMP_NUM_THREADS=1 HF_HUB_OFFLINE=1 uv run --locked --offline pytest -q -rs` passed **209 tests** with the same five CUDA skips and one sandbox socket IPC skip. The two-worker DataLoader test passed separately with local socket access, for **210 passing tests and five CUDA skips** overall. Tests verify all protocol rules, analytic parameter counts, tie handling, exact target order across packing settings, probe and training OOM simulation, deterministic same-seed retry, and isolation of held-out data. `uv lock --check --offline`, bytecode compilation, and `git diff --check` passed.
+
+#### CPU budget-study smoke
+
+The checked-in five-candidate matrix ran sequentially on the pinned TinyStories cache with one CPU thread and model seed 42. Every accepted trial scored the same **2,508 development validation targets**. Repeating the token study returned byte-identical output and reused all five terminal records.
+
+| Protocol | Declared bound | Recorded outcomes | Total training targets | Probe targets |
+| --- | --- | --- | ---: | ---: |
+| Tokens | 128 training targets per trial | 5 accepted | 640 | 576 |
+| Parameters | 42,880 parameters ±9% and 128 training targets per trial | 4 accepted, 1 rejected on parameter count | 512 | 512 |
+| Wall time | 0.12 seconds of active training per trial | 5 accepted, 0.097–0.115 seconds per trial | 2,144 | 576 |
+| Peak memory | 256 MiB allocated CUDA memory and 128 training targets per trial | 5 rejected because the CPU build has no CUDA memory measurement | 0 | 0 |
+
+The smoke checks execution, with configs and raw JSON in the ignored `runs/m9-cpu-smoke-uvRUl6/` directory. Live CUDA cap enforcement and allocator OOM recovery remain unverified on hardware. The wall-time bound applies to active updates and allows a trial to be rejected after an overrun. Logged interruption costs omit work lost before it could be recorded.
+
+### M10 controlled runs and analysis
+
+- **M9 reverified.** The targeted suite passed 77 tests with five CUDA skips. The existing M9 token study reopened with its original plan and produced byte-identical results after the M10 changes.
+- **Analysis and final scoring implemented.** The `report` command builds per-trial tables, paired ablations, search and failure costs, and SVG figures from committed study artifacts. The `finalize` command requires a study that opted in before training. It freezes the validation winner, terminal checkpoint digests, and evaluation settings, then scores each seed in CPU FP32. Repeated invocations reuse the recorded scores. An interrupted pass remains unresolved to avoid rescoring. [Design decision](docs/decisions/0010-experiment-analysis-and-heldout.md)
+- **Tests.** `uv run --locked --offline --group analysis pytest -q -rs` passed 218 tests with five CUDA skips and local socket IPC available. The restricted run passed 217 tests with the same CUDA skips and the two-worker IPC skip. The suite covers paired deltas, provenance consistency, real figure generation, simulated CUDA plotting inputs, held-out opt-in and checkpoint integrity, result reuse, and interrupted-score protection. The uv lock check, bytecode compilation, and `git diff --check` passed.
+- **CPU controls.** Ran the 17-candidate matrix on the pinned 32/8/8-document TinyStories cache with one CPU thread and paired seeds 42 and 43. The fixed-token ablations cover attention sharing, positional encoding, normalization, FFN, optimizer, SDPA, checkpointing, micro-batch size, context, and depth. The conventional, modern, system-optimized, and combined arms all ran. Every accepted trial evaluated the same 2,508 development targets. CPU mixed-precision requests were recorded as setup rejections. [Matrix and controls](EXPERIMENTS.md#controlled-m10-settings)
+
+| Protocol | Accepted / rejected | Training targets | Probe targets / seconds | Total trial training wall seconds | Validation selection | Mean development CE | Mean held-out CE |
+| --- | ---: | ---: | ---: | ---: | --- | ---: | ---: |
+| 2,048 targets | 32 / 2 | 65,536 | 6,144 / 4.318 | 16.339 | RoPE | 5.915681 | 5.912691 |
+| 42,880 parameters ±9%, 2,048 targets | 30 / 4 | 61,440 | 5,760 / 3.425 | 15.464 | RoPE | 5.915681 | 5.912691 |
+| 0.45 active seconds | 32 / 2 | 96,064 | 6,144 / 3.523 | 23.688 | MQA | 5.869684 | 5.866341 |
+| 1 GiB allocated CUDA memory, 8,192 targets, initial unavailable-device attempt | 0 / 18 | 0 | 0 / 0 | 0 | No eligible trial | — | — |
+
+The accepted wall-time trials used 0.422–0.449 active seconds. All controlled-study failures occurred during setup and consumed zero probe or training targets. The parameter protocol accounted for two parameter-band rejections. There were no allocator OOMs. Each final CPU protocol scored 2,085 held-out targets per seed. The repeated token-protocol finalization returned the same scores and left its per-seed receipts unchanged. Three CPU reports each contain five measured figures, including the quality-compute frontier. The CUDA report records the unavailable measurements and has no memory plots.
+
+- **Optimizer screen and confirmation.** All 36 Adam and AdamW screening trials completed at 16,384 targets per trial, for 589,824 training targets and 4,608 probe targets. Both selected a peak learning rate of 0.001 and zero weight decay. They tied at mean development cross-entropy 5.179266 on seeds 42 and 43. All six confirmation trials on seeds 101, 102, and 103 completed for 98,304 training targets and 768 probe targets. Both optimizers had mean development cross-entropy 5.193771. These are development-only comparisons. [Screen configuration](configs/m10-optimizer-screen.toml)
+- **Artifacts and scope.** Local plans, metrics, receipts, tables, and figures are in the ignored directory `runs/m10-controlled-h63IP8/`. The latest tables and figures are under its `analysis/` directory. The subset, small model, and seed counts limit broader conclusions. The locked runtime reported PyTorch 2.15.0+cpu, NVIDIA's listing failed to initialize NVML, and direct CUDA driver queries outside the sandbox returned status 100 with zero devices.
+
+#### M10 acceptance recheck
+
+- Replayed the existing M9 token study byte-for-byte. Audited the six M10 reports against their terminal trials and verified the three CPU held-out selections, including the frozen plan, summary, and checkpoint hashes. Regenerated the token and peak-memory report tables byte-for-byte from their recorded inputs.
+- The full offline suite passed 218 tests with six CUDA skips and local socket IPC available. The uv lock check, bytecode compilation, and `git diff --check` passed.
+- Added a bounded hardware-gated integration test that links measured CUDA peaks for FP32 and FP16 trials to memory figures and CPU held-out scoring. The direct CUDA probe still returned status 100 with zero devices. The [CUDA study instructions](QUICKSTART.md#run-the-bounded-cuda-study) preserve the failed hardware attempt and use a fresh study directory on working CUDA.
+
+## 2026-12-14
+
+### M10 CUDA acceptance
+
+- **M9 reverified.** Replayed the previous M9 token study byte-for-byte. The targeted CPU suite passed 77 tests with five CUDA skips. The CUDA allocator-cap and study tests later passed on hardware.
+- **CUDA environment verified.** WSL exposed a 4 GiB NVIDIA GeForce RTX 3050 Ti Laptop GPU, compute capability 8.6, driver 610.88, with 3,962 MiB free at the study preflight. PyTorch 2.15.0+cu132 used CUDA 13.2 in a separate uv environment. A loader trace showed CUDA initializing the guest Linux PTX compiler and crashing. Putting the active Windows driver directory after `/usr/lib/wsl/lib` in the process's library path selected the matching compiler and restored CUDA operations. The CPU lock and host libraries were preserved. [WSL setup](QUICKSTART.md#configure-precision-and-activation-checkpointing)
+- **Bounded study complete.** Ran the predeclared 1 GiB allocated-memory protocol on the pinned TinyStories cache with seeds 42 and 43. All 18 trials completed at 8,192 training targets each, for 147,456 training targets. Probes consumed 23,040 targets and 13.572 seconds. Trial training consumed 60.260 wall seconds including validation and checkpointing. The hardware run had zero rejections and zero OOMs. Two FP16 updates and one system-optimized FP16 update were skipped by loss scaling, with their targets counted toward budget. The earlier unavailable-device attempt retains its 18 setup rejections and zero training cost. [CUDA settings and results](EXPERIMENTS.md#fixed-peak-cuda-memory-results)
+- **Selection and analysis verified.** The memory frontier retained BF16, system optimized, and two layers. BF16 was selected with mean development cross-entropy **5.329714**, peak allocation **78.24 MiB**, and peak reservation **88 MiB**. Frozen CPU FP32 held-out scoring covered **2,085 targets per seed** and returned mean cross-entropy **5.314921**. Study and finalization replays both returned byte-identical results. Verified the terminal trials and frozen checkpoint hashes against the saved report and receipts. All seven report figures were generated from the saved study, including peak memory versus model size and the quality-memory Pareto frontier. Raw study, receipts, plots, ablations, and test logs are in the ignored `runs/m10-cuda-20261214-5CoLdT/` directory.
+- **Tests.** All six targeted CUDA cases passed, covering FP16 and BF16 training, timer and allocator measurements, SDPA dispatch, cap enforcement, and the peak-memory report and held-out scoring path. The full suite passed **224 tests on CUDA** with local socket IPC. The locked CPU environment passed **218 tests with six CUDA skips**.
+
+**M10 is complete** for the bounded protocols on the tested CPU and GPU. The CUDA results use one device, one small dataset subset, and two seeds. The CPU and CUDA studies use different model sizes, validation contexts, and budgets.
+
+### M11 research report and portfolio handoff
+
+- **M10 reverified.** The six hardware-gated acceptance tests passed on the RTX 3050 Ti Laptop GPU. Regenerated all seven archived study reports and both CSV tables per report from the original terminal trial records. Both published figures reproduced identical plotted coordinates. All four main protocols reused their frozen held-out receipts. [Evidence index](docs/evidence/m10/README.md)
+- **Report and evidence added.** [REPORT.md](REPORT.md) covers the research question, related work, methodology, setup, results, paired ablations, discussion, limitations, and references. The portable bundle contains measured snapshots, source hashes, two original figures, and dataset and hardware metadata. Raw training logs, prepared data, and weights remain in ignored local directories.
+- **Fresh-environment verification.** Installed the locked CPU and analysis dependencies into a new uv environment. Prepared the pinned TinyStories revision from an empty Hub cache and reproduced the original manifest, tokenizer, and three token streams byte-for-byte. The documented CPU workflow paused after update 3, resumed through update 6, generated 12 tokens, and produced a profile and figures for the five-candidate smoke study. Checked the handoff documentation's local links, headings, and shell examples.
+- **Tests.** All 10 new evidence tests passed. The full suite passed **228 tests with six CUDA skips** in the fresh locked CPU environment with socket IPC. It passed **234 tests with no skips** in the CUDA environment. The uv lock check, bytecode compilation, and `git diff --check` passed. GPU activity was limited to bounded regression fixtures.
+
+**M11 is complete.** All planned milestones are now complete. The measured conclusions remain scoped to the tested datasets, seeds, and hardware.

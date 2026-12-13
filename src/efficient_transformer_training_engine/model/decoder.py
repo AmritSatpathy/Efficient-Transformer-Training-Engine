@@ -8,7 +8,7 @@ import torch
 from torch import Tensor, nn
 from torch.utils.checkpoint import checkpoint
 
-from .attention import CausalSelfAttention, resolve_num_kv_heads
+from .attention import AttentionBackend, CausalSelfAttention, resolve_num_kv_heads
 from .normalization import NORM_EPS, RMSNorm
 from .rotary import RotaryFactors, rotary_factors
 
@@ -29,6 +29,7 @@ class DecoderConfig:
     position_encoding: Literal["learned", "rope"] = "learned"
     normalization: Literal["layernorm", "rmsnorm"] = "layernorm"
     feedforward: Literal["gelu", "swiglu"] = "gelu"
+    attention_backend: AttentionBackend = "reference"
 
     def __post_init__(self) -> None:
         for name in ("vocab_size", "context_length", "d_model", "num_heads", "num_layers", "ffn_dim"):
@@ -46,6 +47,8 @@ class DecoderConfig:
             raise ValueError("normalization must be 'layernorm' or 'rmsnorm'")
         if self.feedforward not in ("gelu", "swiglu"):
             raise ValueError("feedforward must be 'gelu' or 'swiglu'")
+        if self.attention_backend not in ("reference", "sdpa"):
+            raise ValueError("attention_backend must be 'reference' or 'sdpa'")
         if type(self.dropout) not in (int, float) or not 0.0 <= self.dropout < 1.0:
             raise ValueError("dropout must be in [0, 1)")
         if not isinstance(self.tie_embeddings, bool):
@@ -62,7 +65,8 @@ class DecoderBlock(nn.Module):
         super().__init__()
         self.attention_norm = _normalization(config)
         self.attention = CausalSelfAttention(
-            config.d_model, config.num_heads, config.dropout, num_kv_heads=config.num_kv_heads
+            config.d_model, config.num_heads, config.dropout,
+            num_kv_heads=config.num_kv_heads, backend=config.attention_backend,
         )
         self.ffn_norm = _normalization(config)
         self.ffn_up = nn.Linear(config.d_model, config.ffn_dim)
@@ -84,7 +88,7 @@ class DecoderBlock(nn.Module):
         return self.ffn_down(activated)
 
     def forward(
-        self, hidden: Tensor, future_mask: Tensor, rotary: RotaryFactors | None = None
+        self, hidden: Tensor, future_mask: Tensor | None, rotary: RotaryFactors | None = None
     ) -> Tensor:
         attention = self.attention(self.attention_norm(hidden), future_mask, rotary)
         hidden = hidden + self.residual_dropout(attention)
@@ -102,7 +106,7 @@ def _initialize(module: nn.Module) -> None:
 class DecoderLM(nn.Module):
     """Map integer token IDs of shape [B, T] to vocabulary logits [B, T, V]."""
 
-    future_mask: Tensor
+    future_mask: Tensor | None
 
     def __init__(self, config: DecoderConfig, *, activation_checkpointing: bool = False) -> None:
         super().__init__()
@@ -117,11 +121,10 @@ class DecoderLM(nn.Module):
         self.blocks = nn.ModuleList(DecoderBlock(config) for _ in range(config.num_layers))
         self.final_norm = _normalization(config)
         self.lm_head = nn.Linear(config.d_model, config.vocab_size, bias=False)
-        self.register_buffer(
-            "future_mask",
-            torch.ones(config.context_length, config.context_length, dtype=torch.bool).triu(1),
-            persistent=False,
-        )
+        future_mask = None
+        if config.attention_backend == "reference":
+            future_mask = torch.ones(config.context_length, config.context_length, dtype=torch.bool).triu_(1)
+        self.register_buffer("future_mask", future_mask, persistent=False)
         self.apply(_initialize)
         residual_std = _WEIGHT_STD / math.sqrt(2 * config.num_layers)
         for block in self.blocks:
@@ -147,7 +150,7 @@ class DecoderLM(nn.Module):
         else:
             rotary = rotary_factors(positions, self.config.d_model // self.config.num_heads, hidden.dtype)
         hidden = self.embedding_dropout(hidden)
-        future_mask = self.future_mask[:tokens, :tokens]
+        future_mask = None if self.future_mask is None else self.future_mask[:tokens, :tokens]
         recompute = self.activation_checkpointing and self.training and torch.is_grad_enabled()
         for block in self.blocks:
             if recompute:

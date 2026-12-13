@@ -1,0 +1,68 @@
+[study]
+validation_context_length = 128
+seeds = [42, 43]
+probe_warmup_steps = 2
+probe_measured_steps = 3
+cuda_headroom_bytes = 268435456
+final_evaluation = true
+
+[budget]
+protocol = "peak_memory"
+peak_allocated_cuda_bytes = 1073741824
+train_tokens = 8192
+
+[model]
+context_length = 256
+d_model = 256
+num_heads = 8
+num_layers = 4
+ffn_dim = 1024
+dropout = 0.1
+
+[training]
+device = "cuda"
+max_steps = 32
+micro_batch_size = 1
+eval_batch_size = 2
+learning_rate = 0.0003
+min_learning_rate = 0.00003
+warmup_steps = 4
+validate_every = 8
+checkpoint_every = 32
+
+[[candidates]]
+name = "conventional"
+
+[[candidates]]
+name = "modern"
+model = { num_kv_heads = 2, position_encoding = "rope", normalization = "rmsnorm", feedforward = "swiglu", ffn_dim = 683 }
+
+[[candidates]]
+name = "system_optimized"
+model = { attention_backend = "sdpa" }
+training = { precision = "fp16", activation_checkpointing = true }
+
+[[candidates]]
+name = "combined"
+model = { num_kv_heads = 2, position_encoding = "rope", normalization = "rmsnorm", feedforward = "swiglu", ffn_dim = 683, attention_backend = "sdpa" }
+training = { precision = "fp16", activation_checkpointing = true }
+
+[[candidates]]
+name = "depth_two"
+model = { num_layers = 2 }
+
+[[candidates]]
+name = "fp16"
+training = { precision = "fp16" }
+
+[[candidates]]
+name = "bf16"
+training = { precision = "bf16" }
+
+[[candidates]]
+name = "sdpa"
+model = { attention_backend = "sdpa" }
+
+[[candidates]]
+name = "checkpointing"
+training = { activation_checkpointing = true }

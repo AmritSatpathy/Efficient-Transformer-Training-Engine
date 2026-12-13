@@ -1,0 +1,346 @@
+{
+  "ablations": [
+    {
+      "attempted_seeds": 3,
+      "candidate": "adam_lr3_wd0",
+      "mean_validation_cross_entropy_delta": 0.0,
+      "outcomes": {
+        "ok": 3
+      },
+      "paired_seeds": [
+        {
+          "seed": 101,
+          "validation_cross_entropy_delta": 0.0
+        },
+        {
+          "seed": 102,
+          "validation_cross_entropy_delta": 0.0
+        },
+        {
+          "seed": 103,
+          "validation_cross_entropy_delta": 0.0
+        }
+      ],
+      "reference": "adam_lr3_wd0",
+      "sample_sd_delta": 0.0,
+      "settings_changed": {
+        "model": {},
+        "training": {}
+      }
+    },
+    {
+      "attempted_seeds": 3,
+      "candidate": "adamw_lr3_wd0",
+      "mean_validation_cross_entropy_delta": 0.0,
+      "outcomes": {
+        "ok": 3
+      },
+      "paired_seeds": [
+        {
+          "seed": 101,
+          "validation_cross_entropy_delta": 0.0
+        },
+        {
+          "seed": 102,
+          "validation_cross_entropy_delta": 0.0
+        },
+        {
+          "seed": 103,
+          "validation_cross_entropy_delta": 0.0
+        }
+      ],
+      "reference": "adam_lr3_wd0",
+      "sample_sd_delta": 0.0,
+      "settings_changed": {
+        "model": {},
+        "training": {
+          "optimizer": [
+            "adam",
+            "adamw"
+          ]
+        }
+      }
+    }
+  ],
+  "candidate_scores": [
+    {
+      "candidate": "adam_lr3_wd0",
+      "estimated_matmul_flops": 4446486528.0,
+      "parameters": 42880,
+      "peak_allocated_cuda_bytes": null,
+      "training_seconds": 2.3651694333293563,
+      "validation_cross_entropy": 5.193770818796518
+    },
+    {
+      "candidate": "adamw_lr3_wd0",
+      "estimated_matmul_flops": 4446486528.0,
+      "parameters": 42880,
+      "peak_allocated_cuda_bytes": null,
+      "training_seconds": 2.266740684326578,
+      "validation_cross_entropy": 5.193770818796518
+    }
+  ],
+  "dataset_identity": {
+    "config": {
+      "revision": "f54c09fd23315a6f9c86f9dc80f725de7d8f9c64",
+      "split_seed": 42,
+      "test_documents": 8,
+      "train_documents": 32,
+      "validation_documents": 8,
+      "vocab_size": 512
+    },
+    "datasets_version": "5.2.0",
+    "schema": 1,
+    "source": "roneneldan/TinyStories",
+    "token_dtype": "<u4",
+    "tokenizers_version": "0.23.3",
+    "unicode_version": "15.0.0"
+  },
+  "environment": {
+    "compute_capability": null,
+    "cuda_runtime": null,
+    "cuda_total_bytes": null,
+    "device": "cpu",
+    "name": "x86_64",
+    "python": "3.12.3",
+    "torch": "2.15.0+cpu",
+    "torch_threads": 1
+  },
+  "failed_trials_cost": {
+    "probe_scored_tokens": 0,
+    "probe_seconds": 0.0,
+    "training_scored_tokens": 0,
+    "training_wall_seconds": 0.0
+  },
+  "figures": [
+    "loss.svg",
+    "perplexity-tokens.svg",
+    "perplexity-time.svg",
+    "throughput-context.svg",
+    "pareto-compute.svg"
+  ],
+  "heldout": null,
+  "heldout_path": null,
+  "outcomes": {
+    "ok": 6
+  },
+  "pareto_frontiers": {
+    "estimated_matmul_flops": [
+      "adam_lr3_wd0",
+      "adamw_lr3_wd0"
+    ],
+    "peak_allocated_cuda_bytes": [],
+    "training_seconds": [
+      "adamw_lr3_wd0"
+    ]
+  },
+  "plan": "plan.json",
+  "protocol": {
+    "parameter_tolerance": null,
+    "peak_allocated_cuda_bytes": null,
+    "protocol": "tokens",
+    "target_parameters": null,
+    "train_seconds": null,
+    "train_tokens": 16384
+  },
+  "reference": "adam_lr3_wd0",
+  "search_cost": {
+    "interrupted_attempts": 0,
+    "interrupted_logged_training_seconds": 0.0,
+    "probe_scored_tokens": 768,
+    "probe_seconds": 2.717513532999874,
+    "training_scored_tokens": 98304,
+    "training_wall_seconds": 15.740498892999312
+  },
+  "seeds": [
+    101,
+    102,
+    103
+  ],
+  "selected_candidate": "adam_lr3_wd0",
+  "study_directory": "runs/m10-controlled-h63IP8/optimizer-confirmation",
+  "summary": "summary.json",
+  "throughput_context_candidates": [
+    "adam_lr3_wd0"
+  ],
+  "trials": [
+    {
+      "candidate": "adam_lr3_wd0",
+      "checkpoint": "trials/adam_lr3_wd0/101/attempt-0001/training/last.pt",
+      "effective_precision": "fp32",
+      "estimated_matmul_flops": 4446486528,
+      "max_pre_clip_gradient_norm": 8.066781997680664,
+      "metrics_path": "trials/adam_lr3_wd0/101/attempt-0001/training/metrics.jsonl",
+      "parameters": 42880,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": "trials/adam_lr3_wd0/101/attempt-0001/probe.json",
+      "probe_scored_tokens": 128,
+      "probe_seconds": 2.572473483000067,
+      "reason": null,
+      "result_path": "trials/adam_lr3_wd0/101/attempt-0001/result.json",
+      "scored_tokens": 16384,
+      "seed": 101,
+      "skipped_updates": 0,
+      "stage": "complete",
+      "status": "ok",
+      "training_loss": 5.267678833007812,
+      "training_seconds": 2.266509827999471,
+      "training_tokens_per_second": 7228.735475840092,
+      "training_wall_seconds": 2.5728138129998115,
+      "update_attempts": 257,
+      "validation_cross_entropy": 5.175657086775444,
+      "validation_perplexity": 176.9128231690987,
+      "validation_tokens": 2508
+    },
+    {
+      "candidate": "adam_lr3_wd0",
+      "checkpoint": "trials/adam_lr3_wd0/102/attempt-0001/training/last.pt",
+      "effective_precision": "fp32",
+      "estimated_matmul_flops": 4446486528,
+      "max_pre_clip_gradient_norm": 4.876845359802246,
+      "metrics_path": "trials/adam_lr3_wd0/102/attempt-0001/training/metrics.jsonl",
+      "parameters": 42880,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": "trials/adam_lr3_wd0/102/attempt-0001/probe.json",
+      "probe_scored_tokens": 128,
+      "probe_seconds": 0.023772864000420668,
+      "reason": null,
+      "result_path": "trials/adam_lr3_wd0/102/attempt-0001/result.json",
+      "scored_tokens": 16384,
+      "seed": 102,
+      "skipped_updates": 0,
+      "stage": "complete",
+      "status": "ok",
+      "training_loss": 5.060509490966797,
+      "training_seconds": 2.3047765319915925,
+      "training_tokens_per_second": 7108.715214937709,
+      "training_wall_seconds": 2.6207496740007628,
+      "update_attempts": 257,
+      "validation_cross_entropy": 5.1668479225852275,
+      "validation_perplexity": 175.3612132894504,
+      "validation_tokens": 2508
+    },
+    {
+      "candidate": "adam_lr3_wd0",
+      "checkpoint": "trials/adam_lr3_wd0/103/attempt-0001/training/last.pt",
+      "effective_precision": "fp32",
+      "estimated_matmul_flops": 4446486528,
+      "max_pre_clip_gradient_norm": 3.006985664367676,
+      "metrics_path": "trials/adam_lr3_wd0/103/attempt-0001/training/metrics.jsonl",
+      "parameters": 42880,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": "trials/adam_lr3_wd0/103/attempt-0001/probe.json",
+      "probe_scored_tokens": 128,
+      "probe_seconds": 0.038315203000820475,
+      "reason": null,
+      "result_path": "trials/adam_lr3_wd0/103/attempt-0001/result.json",
+      "scored_tokens": 16384,
+      "seed": 103,
+      "skipped_updates": 0,
+      "stage": "complete",
+      "status": "ok",
+      "training_loss": 5.293653869628907,
+      "training_seconds": 2.5242219399970054,
+      "training_tokens_per_second": 6490.71293628778,
+      "training_wall_seconds": 2.8362936100002116,
+      "update_attempts": 257,
+      "validation_cross_entropy": 5.238807447028883,
+      "validation_perplexity": 188.4452374228327,
+      "validation_tokens": 2508
+    },
+    {
+      "candidate": "adamw_lr3_wd0",
+      "checkpoint": "trials/adamw_lr3_wd0/101/attempt-0001/training/last.pt",
+      "effective_precision": "fp32",
+      "estimated_matmul_flops": 4446486528,
+      "max_pre_clip_gradient_norm": 8.066781997680664,
+      "metrics_path": "trials/adamw_lr3_wd0/101/attempt-0001/training/metrics.jsonl",
+      "parameters": 42880,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": "trials/adamw_lr3_wd0/101/attempt-0001/probe.json",
+      "probe_scored_tokens": 128,
+      "probe_seconds": 0.02667531999941275,
+      "reason": null,
+      "result_path": "trials/adamw_lr3_wd0/101/attempt-0001/result.json",
+      "scored_tokens": 16384,
+      "seed": 101,
+      "skipped_updates": 0,
+      "stage": "complete",
+      "status": "ok",
+      "training_loss": 5.267678833007812,
+      "training_seconds": 2.2513912429913034,
+      "training_tokens_per_second": 7277.278016872559,
+      "training_wall_seconds": 2.5843559349996212,
+      "update_attempts": 257,
+      "validation_cross_entropy": 5.175657086775444,
+      "validation_perplexity": 176.9128231690987,
+      "validation_tokens": 2508
+    },
+    {
+      "candidate": "adamw_lr3_wd0",
+      "checkpoint": "trials/adamw_lr3_wd0/102/attempt-0001/training/last.pt",
+      "effective_precision": "fp32",
+      "estimated_matmul_flops": 4446486528,
+      "max_pre_clip_gradient_norm": 4.876845359802246,
+      "metrics_path": "trials/adamw_lr3_wd0/102/attempt-0001/training/metrics.jsonl",
+      "parameters": 42880,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": "trials/adamw_lr3_wd0/102/attempt-0001/probe.json",
+      "probe_scored_tokens": 128,
+      "probe_seconds": 0.03428891899966402,
+      "reason": null,
+      "result_path": "trials/adamw_lr3_wd0/102/attempt-0001/result.json",
+      "scored_tokens": 16384,
+      "seed": 102,
+      "skipped_updates": 0,
+      "stage": "complete",
+      "status": "ok",
+      "training_loss": 5.060509490966797,
+      "training_seconds": 2.345664781980304,
+      "training_tokens_per_second": 6984.800268931852,
+      "training_wall_seconds": 2.6365393359992595,
+      "update_attempts": 257,
+      "validation_cross_entropy": 5.1668479225852275,
+      "validation_perplexity": 175.3612132894504,
+      "validation_tokens": 2508
+    },
+    {
+      "candidate": "adamw_lr3_wd0",
+      "checkpoint": "trials/adamw_lr3_wd0/103/attempt-0001/training/last.pt",
+      "effective_precision": "fp32",
+      "estimated_matmul_flops": 4446486528,
+      "max_pre_clip_gradient_norm": 3.006985664367676,
+      "metrics_path": "trials/adamw_lr3_wd0/103/attempt-0001/training/metrics.jsonl",
+      "parameters": 42880,
+      "peak_allocated_cuda_bytes": null,
+      "peak_reserved_cuda_bytes": null,
+      "probe_path": "trials/adamw_lr3_wd0/103/attempt-0001/probe.json",
+      "probe_scored_tokens": 128,
+      "probe_seconds": 0.021987743999488885,
+      "reason": null,
+      "result_path": "trials/adamw_lr3_wd0/103/attempt-0001/result.json",
+      "scored_tokens": 16384,
+      "seed": 103,
+      "skipped_updates": 0,
+      "stage": "complete",
+      "status": "ok",
+      "training_loss": 5.293653869628907,
+      "training_seconds": 2.203166028008127,
+      "training_tokens_per_second": 7436.570731263819,
+      "training_wall_seconds": 2.4897465249996458,
+      "update_attempts": 257,
+      "validation_cross_entropy": 5.238807447028883,
+      "validation_perplexity": 188.4452374228327,
+      "validation_tokens": 2508
+    }
+  ],
+  "unavailable_figures": {
+    "memory-model-size.svg": "no eligible CUDA measurements",
+    "pareto-memory.svg": "no eligible CUDA measurements"
+  }
+}

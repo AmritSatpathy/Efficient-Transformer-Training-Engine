@@ -19,6 +19,9 @@ dependencies = [
 efficient-transformer-training-engine = "efficient_transformer_training_engine:main"
 
 [dependency-groups]
+analysis = [
+    "matplotlib>=3.10,<4",
+]
 dev = ["pytest>=8,<10"]
 
 [tool.uv.sources]

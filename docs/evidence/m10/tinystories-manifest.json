@@ -1,0 +1,42 @@
+{
+  "eos_id": 1,
+  "identity": {
+    "config": {
+      "revision": "f54c09fd23315a6f9c86f9dc80f725de7d8f9c64",
+      "split_seed": 42,
+      "test_documents": 8,
+      "train_documents": 32,
+      "validation_documents": 8,
+      "vocab_size": 512
+    },
+    "datasets_version": "5.2.0",
+    "schema": 1,
+    "source": "roneneldan/TinyStories",
+    "token_dtype": "<u4",
+    "tokenizers_version": "0.23.3",
+    "unicode_version": "15.0.0"
+  },
+  "pad_id": 0,
+  "splits": {
+    "test": {
+      "document_sha256": "4d044235b33ba8bc0915f61b8d3b658df28d7dd5c690aeaa1b661d2938204ec6",
+      "documents": 8,
+      "token_sha256": "5eca2a0562c8bcb1e0b81849a72bd353e2168a257dc28dccddd683c98d960cd4",
+      "tokens": 2086
+    },
+    "train": {
+      "document_sha256": "df4af0ad436ec4abff19379764c691847c285f3b80d6a6955e494893ef2f0f5b",
+      "documents": 32,
+      "token_sha256": "87d54713c6ccf96f31e38a1edff2074117f3b0d4e5e9a58a03eff37c51107b8c",
+      "tokens": 8316
+    },
+    "validation": {
+      "document_sha256": "f8385d27d7eeca26a80af27a72bb39212206b396d607a08c026dc5d3f0c38d73",
+      "documents": 8,
+      "token_sha256": "5dd815b6ea4a6348c4a9982b8b1874cdfd93533d948903aa90998c868d3cd435",
+      "tokens": 2509
+    }
+  },
+  "tokenizer_sha256": "2cb1b0daf14694fe55385d34fbeb8568ee5ebcdec5e23dac503ac35adf44de3f",
+  "vocab_size": 512
+}
