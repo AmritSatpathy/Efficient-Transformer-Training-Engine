@@ -1,7 +1,0 @@
-# 0002. Use explicit causal attention for the baseline decoder
-
-Implement multi-head attention with PyTorch tensor operations and learned absolute positions so the forward equation and the causal mask can be inspected and tested independently. Use one fused QKV linear layer with equal query and KV head counts. Keep one device-local Boolean mask in the decoder and reuse the slice for the active context in every block. The mask can be reconstructed from the context length, so checkpoints can omit it. This reference incurs quadratic attention storage and will provide the comparison point for optimized attention.
-
-Use pre-LayerNorm residual blocks with GELU, a bias-free vocabulary projection, and optional weight tying. Initialize linear and embedding weights from a zero-mean normal distribution. Use smaller initial output projections on residual branches at larger depths to limit the scale of their initial contributions. A tied model shares one parameter between input and output and receives gradients from both paths.
-
-Return logits from the model and keep loss computation separate. The packed data loader already supplies shifted labels, with `-100` for ignored positions. Expose summed cross-entropy so the future trainer can normalize accumulated gradients by the total number of valid targets. The baseline supports right-padded packed inputs using the causal mask and ignored targets.
